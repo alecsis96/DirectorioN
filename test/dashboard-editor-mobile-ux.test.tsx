@@ -97,6 +97,31 @@ describe('R5D status and review CTA', () => {
     expect(screen.getByText('Falta completar:')).toBeTruthy();
     expect(screen.getByText('• ubicación')).toBeTruthy();
   });
+
+  it('shows pending corrections and their real message to the owner', () => {
+    const onEdit = vi.fn();
+    render(<BusinessStatusBanner business={{
+      ...business,
+      applicationStatus: 'approved',
+      reviewChangesRequest: {
+        message: 'Agrega una referencia más clara de ubicación.',
+        reviewVersion: 2,
+        status: 'pending',
+      },
+    }} onPublish={vi.fn()} onEdit={onEdit} />);
+    expect(screen.getByText('Necesita correcciones')).toBeTruthy();
+    expect(screen.getByText(/Agrega una referencia más clara/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Corregir información' }));
+    expect(onEdit).toHaveBeenCalledOnce();
+  });
+
+  it('does not show a resolved corrections request', () => {
+    render(<BusinessStatusBanner business={{
+      ...business,
+      reviewChangesRequest: { message: 'Anterior', reviewVersion: 1, status: 'resolved' },
+    }} onPublish={vi.fn()} />);
+    expect(screen.queryByText('Necesita correcciones')).toBeNull();
+  });
 });
 
 describe('R5D mobile editor workspace', () => {

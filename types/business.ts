@@ -63,6 +63,12 @@ export type Business = {
   missingFields?: string[];
   adminNotes?: string;
   rejectionReason?: string;
+  reviewChangesRequest?: {
+    message: string;
+    requestedAt?: string;
+    reviewVersion: number;
+    status: 'pending' | 'resolved';
+  };
   reviewedAt?: string; // ISO timestamp
   publishedAt?: string; // ISO timestamp
   createdAt?: string; // ISO timestamp

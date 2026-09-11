@@ -11,7 +11,7 @@ import {
  * Tipos: approved, rejected, welcome
  */
 
-type EmailType = 'approved' | 'rejected' | 'welcome';
+type EmailType = 'approved' | 'rejected' | 'corrections' | 'welcome';
 
 interface EmailRequest {
   type: EmailType;
@@ -19,7 +19,14 @@ interface EmailRequest {
   businessName: string;
   ownerName?: string;
   rejectionNotes?: string;
+  businessId?: string;
 }
+
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, character => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;',
+}[character] || character));
+
+const subjectLabel = (value: string) => value.replace(/[\r\n]+/g, ' ').trim().slice(0, 140);
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {
@@ -38,7 +45,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(401).json({ error: 'Autenticacion requerida.' });
   }
 
-  const { type, to, businessName, ownerName, rejectionNotes }: EmailRequest = req.body;
+  const { type, to, businessName, ownerName, rejectionNotes, businessId }: EmailRequest = req.body;
 
   if (!type || !to || !businessName) {
     return res.status(400).json({ error: 'Missing required fields' });
@@ -74,13 +81,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     switch (type) {
       case 'approved':
-        subject = `🎉 ¡Tu negocio "${businessName}" ha sido aprobado!`;
-        html = getApprovedTemplate(businessName, ownerName || 'Estimado usuario');
+        subject = `🎉 ¡Tu negocio "${subjectLabel(businessName)}" ha sido aprobado!`;
+        html = getApprovedTemplate(escapeHtml(businessName), escapeHtml(ownerName || 'Estimado usuario'));
         break;
 
       case 'rejected':
-        subject = `⚠️ Tu negocio "${businessName}" requiere ajustes`;
-        html = getRejectedTemplate(businessName, ownerName || 'Estimado usuario', rejectionNotes);
+      case 'corrections':
+        subject = `⚠️ Tu negocio "${subjectLabel(businessName)}" requiere ajustes`;
+        html = getRejectedTemplate(
+          escapeHtml(businessName),
+          escapeHtml(ownerName || 'Estimado usuario'),
+          rejectionNotes ? escapeHtml(rejectionNotes) : undefined,
+          businessId,
+        );
         break;
 
       case 'welcome':
@@ -226,8 +239,9 @@ function getApprovedTemplate(businessName: string, ownerName: string): string {
   `;
 }
 
-function getRejectedTemplate(businessName: string, ownerName: string, rejectionNotes?: string): string {
-  const dashboardUrl = `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/dashboard`;
+function getRejectedTemplate(businessName: string, ownerName: string, rejectionNotes?: string, businessId?: string): string {
+  const dashboardPath = businessId ? `/dashboard/${encodeURIComponent(businessId)}` : '/dashboard';
+  const dashboardUrl = `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}${dashboardPath}`;
 
   return `
     <!DOCTYPE html>

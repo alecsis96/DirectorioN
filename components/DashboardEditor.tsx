@@ -540,6 +540,8 @@ export default function EditBusiness({ businessId, initialBusiness, accountSecur
 
     rejectionReason: biz?.rejectionReason || '',
 
+    reviewChangesRequest: biz?.reviewChangesRequest,
+
   });
 
   // NUEVO: Estado para manejar la publicacion
@@ -577,6 +579,8 @@ export default function EditBusiness({ businessId, initialBusiness, accountSecur
         adminNotes: biz.adminNotes || '',
 
         rejectionReason: biz.rejectionReason || '',
+
+        reviewChangesRequest: biz.reviewChangesRequest,
 
       });
 
@@ -888,6 +892,8 @@ export default function EditBusiness({ businessId, initialBusiness, accountSecur
 
             rejectionReason: updatedData.rejectionReason || '',
 
+            reviewChangesRequest: updatedData.reviewChangesRequest,
+
           });
 
         }
@@ -951,7 +957,9 @@ export default function EditBusiness({ businessId, initialBusiness, accountSecur
 
           businessStatus: 'in_review',
 
-          applicationStatus: 'ready_for_review',
+          reviewChangesRequest: prev.reviewChangesRequest
+            ? { ...prev.reviewChangesRequest, status: 'resolved' as const }
+            : undefined,
 
         }));
 
@@ -1417,7 +1425,7 @@ export default function EditBusiness({ businessId, initialBusiness, accountSecur
 
           {biz && businessState && (
             <div className="mb-4">
-              <BusinessStatusBanner business={{ businessStatus: businessState.businessStatus || 'draft', applicationStatus: businessState.applicationStatus || 'submitted', completionPercent: businessState.completionPercent || 0, missingFields: businessState.missingFields || [], isPublishReady: businessState.isPublishReady || false, adminNotes: businessState.adminNotes || '', rejectionReason: businessState.rejectionReason || '' }} onPublish={handleRequestPublish} />
+              <BusinessStatusBanner business={{ businessStatus: businessState.businessStatus || 'draft', applicationStatus: businessState.applicationStatus || 'submitted', completionPercent: businessState.completionPercent || 0, missingFields: businessState.missingFields || [], isPublishReady: businessState.isPublishReady || false, adminNotes: businessState.adminNotes || '', rejectionReason: businessState.rejectionReason || '', reviewChangesRequest: businessState.reviewChangesRequest }} onPublish={handleRequestPublish} onEdit={() => { setActiveTab('info'); requestAnimationFrame(() => document.getElementById('business-editor-info')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }} />
             </div>
           )}
 
@@ -1440,7 +1448,7 @@ export default function EditBusiness({ businessId, initialBusiness, accountSecur
 
             <div className="space-y-6 min-w-0">
 
-              <div className={`${activeTab === 'info' ? '' : 'hidden '}bg-white rounded-2xl border border-gray-200 shadow-sm p-4 sm:p-6 space-y-4`}>
+              <div id="business-editor-info" className={`${activeTab === 'info' ? '' : 'hidden '}bg-white rounded-2xl border border-gray-200 shadow-sm p-4 sm:p-6 space-y-4`}>
 
                 <h2 className="text-lg font-semibold text-gray-900">Información básica</h2>
 

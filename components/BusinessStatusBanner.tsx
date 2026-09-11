@@ -17,6 +17,10 @@ export default function BusinessStatusBanner({ business, onPublish, onEdit }: Bu
     (business.status === 'published' ? 'published' : 'draft');
   const completionPercent = Math.max(0, Math.min(100, business.completionPercent || 0));
   const missingFields = business.missingFields || [];
+  const pendingChanges = effectiveStatus === 'draft' &&
+    business.reviewChangesRequest?.status === 'pending'
+    ? business.reviewChangesRequest
+    : null;
 
   async function handlePublish() {
     if (!onPublish || effectiveStatus !== 'draft') return;
@@ -36,6 +40,14 @@ export default function BusinessStatusBanner({ business, onPublish, onEdit }: Bu
 
   return (
     <section className={`rounded-2xl border p-4 sm:p-5 ${palette}`} aria-label="Estado del negocio">
+      {pendingChanges ? (
+        <div className="mb-4 rounded-xl border border-amber-300 bg-white p-4 text-gray-900">
+          <h2 className="text-lg font-bold text-amber-900">Necesita correcciones</h2>
+          <p className="mt-1 text-sm text-gray-700">YajaGon revisó tu negocio y necesita algunos cambios:</p>
+          <blockquote className="mt-3 border-l-4 border-amber-400 pl-3 text-sm italic text-gray-800">“{pendingChanges.message}”</blockquote>
+          {onEdit ? <button type="button" onClick={onEdit} className="mt-4 rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-bold text-white">Corregir información</button> : null}
+        </div>
+      ) : null}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <h2 className="text-lg font-bold">{status.title}</h2>
@@ -53,11 +65,6 @@ export default function BusinessStatusBanner({ business, onPublish, onEdit }: Bu
           </button>
         ) : null}
 
-        {onEdit && effectiveStatus !== 'in_review' ? (
-          <button type="button" onClick={onEdit} className="rounded-xl border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700">
-            Editar
-          </button>
-        ) : null}
       </div>
 
       {effectiveStatus === 'draft' ? (

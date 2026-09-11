@@ -459,7 +459,12 @@ export async function updateBusinessDetails(businessId: string, formData: FormDa
       ...sanitized,
       ...(reviewInvalidated ? { businessStatus: 'draft' } : {}),
     };
-    const stateUpdate = updateBusinessState(merged as any);
+    const calculatedState = updateBusinessState(merged as any);
+    // Una application aprobada es historia del intake. La edición posterior del
+    // business sólo recalcula completitud y nunca la regresa a needs_info.
+    const stateUpdate = data.applicationStatus === 'approved'
+      ? { ...calculatedState, applicationStatus: 'approved' as const }
+      : calculatedState;
     const now = new Date();
     transaction.set(ref, {
       ...sanitized,

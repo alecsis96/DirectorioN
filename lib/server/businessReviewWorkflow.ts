@@ -14,6 +14,15 @@ export type BusinessReviewTransitionResult = {
   };
 };
 
+export type BusinessReviewAdminResult = {
+  business: Record<string, any>;
+  correctionNotification?: {
+    reference: FirebaseFirestore.DocumentReference;
+    message: string;
+    reviewVersion: number;
+  };
+};
+
 const safeLabel = (value: unknown, fallback: string, maxLength: number) => {
   const clean = String(value ?? '')
     .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[dato omitido]')
@@ -70,15 +79,28 @@ export async function submitBusinessForReview(
     }
 
     const now = new Date();
+    const previousChangesRequest = business.reviewChangesRequest &&
+      typeof business.reviewChangesRequest === 'object'
+      ? business.reviewChangesRequest
+      : null;
     transaction.update(businessRef, {
       businessStatus: 'in_review',
-      applicationStatus: 'ready_for_review',
       visibility: 'hidden',
       isActive: false,
       submittedForReviewAt: now,
       submittedForReviewBy: ownerUid,
       lastReviewRequestedAt: now,
       reviewSubmissionVersion: reviewVersion,
+      ...(previousChangesRequest?.status === 'pending'
+        ? {
+            reviewChangesRequest: {
+              ...previousChangesRequest,
+              status: 'resolved',
+              resolvedAt: now,
+              resolvedByReviewVersion: reviewVersion,
+            },
+          }
+        : {}),
       updatedAt: now,
     });
     transaction.create(deliveryRef, {
@@ -110,14 +132,20 @@ export async function deliverBusinessReviewTelegram(input: {
   const botToken = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_ADMIN_CHAT_ID;
   if (!enabled || !botToken || !chatId) {
-    await input.reference.set({ status: 'skipped', completedAt: new Date() }, { merge: true });
+    const skipReason = !enabled
+      ? 'disabled'
+      : !botToken
+        ? 'missing_bot_token'
+        : 'missing_chat_id';
+    await input.reference.set({ status: 'skipped', skipReason, completedAt: new Date() }, { merge: true });
     return { sent: false, skipped: true };
   }
 
   const panelUrl = new URL(
-    '/admin/pending-businesses',
+    '/admin/businesses',
     process.env.NEXT_PUBLIC_BASE_URL || 'https://www.yajagon.com',
   );
+  panelUrl.searchParams.set('status', 'in_review');
   panelUrl.searchParams.set('businessId', input.businessId);
   const response = await (input.fetchImpl ?? fetch)(
     `https://api.telegram.org/bot${botToken}/sendMessage`,
@@ -152,10 +180,11 @@ export async function reviewExistingBusiness(input: {
   db: FirestoreDb;
   businessId: string;
   adminUid: string;
-  action: 'approve' | 'reject';
+  /** `reject` is a temporary alias for legacy admin callers. */
+  action: 'approve' | 'request_changes' | 'reject';
   notes?: string;
   missingFields?: string[];
-}) {
+}): Promise<BusinessReviewAdminResult> {
   const businessRef = input.db.doc(`businesses/${input.businessId}`);
   return input.db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(businessRef);
@@ -182,21 +211,97 @@ export async function reviewExistingBusiness(input: {
         missingFields: input.missingFields ?? business.missingFields ?? [],
         updatedAt: now,
       });
+      return { business };
     } else {
+      const message = input.notes?.trim() || '';
+      if (!message) throw new Error('El mensaje de correcciones es obligatorio');
+      if (message.length > 1_000) throw new Error('El mensaje de correcciones es demasiado largo');
+      const reviewVersion = Number.isSafeInteger(business.reviewSubmissionVersion)
+        ? business.reviewSubmissionVersion
+        : 1;
+      const deliveryRef = input.db.doc(
+        `notificationDeliveries/business-review-changes-requested-${input.businessId}-${reviewVersion}`,
+      );
       transaction.update(businessRef, {
         status: 'draft',
         businessStatus: 'draft',
-        applicationStatus: 'needs_info',
         visibility: 'hidden',
         isActive: false,
-        rejectedAt: now,
-        rejectedBy: input.adminUid,
-        rejectionNotes: input.notes?.trim() || 'Sin motivo especificado',
-        adminNotes: input.notes?.trim() || null,
+        reviewChangesRequest: {
+          message,
+          requestedAt: now,
+          reviewVersion,
+          status: 'pending',
+        },
+        changesRequestedAt: now,
         lastReviewedAt: now,
         updatedAt: now,
       });
+      transaction.create(deliveryRef, {
+        source: 'business-review-changes-requested',
+        channel: 'email',
+        businessId: input.businessId,
+        reviewVersion,
+        status: 'processing',
+        createdAt: now,
+      });
+      return {
+        business,
+        correctionNotification: { reference: deliveryRef, message, reviewVersion },
+      };
     }
-    return business;
   });
+}
+
+export async function deliverBusinessCorrectionsEmail(input: {
+  reference: FirebaseFirestore.DocumentReference;
+  token: string;
+  businessId: string;
+  businessName: string;
+  ownerEmail?: string;
+  ownerName?: string;
+  message: string;
+  baseUrl?: string;
+  fetchImpl?: typeof fetch;
+}) {
+  if (!input.ownerEmail) {
+    await input.reference.set(
+      { status: 'skipped', skipReason: 'missing_owner_email', completedAt: new Date() },
+      { merge: true },
+    ).catch(() => undefined);
+    return { sent: false, skipped: true };
+  }
+
+  try {
+    const response = await (input.fetchImpl ?? fetch)(
+      `${input.baseUrl || process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/send-email-notification`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${input.token}`,
+        },
+        body: JSON.stringify({
+          type: 'corrections',
+          to: input.ownerEmail,
+          businessId: input.businessId,
+          businessName: input.businessName,
+          ownerName: input.ownerName,
+          rejectionNotes: input.message,
+        }),
+      },
+    );
+    const sent = response.ok;
+    await input.reference.set(
+      { status: sent ? 'sent' : 'failed', completedAt: new Date() },
+      { merge: true },
+    );
+    return { sent, skipped: false };
+  } catch {
+    await input.reference.set(
+      { status: 'failed', completedAt: new Date() },
+      { merge: true },
+    ).catch(() => undefined);
+    return { sent: false, skipped: false };
+  }
 }

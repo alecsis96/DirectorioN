@@ -81,6 +81,12 @@ export interface BusinessWithState {
   ownerName?: string;
   sourceApplicationId?: string;
   applicationSchemaVersion?: 1 | 2;
+  reviewChangesRequest?: {
+    message: string;
+    requestedAt?: string;
+    reviewVersion: number;
+    status: 'pending' | 'resolved';
+  };
   
   // NUEVOS CAMPOS DE ESTADO
   businessStatus: BusinessStatus;

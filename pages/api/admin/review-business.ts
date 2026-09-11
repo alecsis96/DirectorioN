@@ -10,13 +10,16 @@ import {
   resolveApplicationOwnerId,
 } from '../../../lib/applications/compatibility';
 import { approveAndDeliverApplicationV2 } from '../../../lib/server/applicationV2ApprovalWorkflow';
-import { reviewExistingBusiness } from '../../../lib/server/businessReviewWorkflow';
+import {
+  deliverBusinessCorrectionsEmail,
+  reviewExistingBusiness,
+} from '../../../lib/server/businessReviewWorkflow';
 
 const limiter = rateLimit({ interval: 60000, uniqueTokenPerInterval: 20 });
 
 type ReviewBody = {
   businessId?: string;
-  action?: 'approve' | 'reject';
+  action?: 'approve' | 'request_changes' | 'reject';
   notes?: string;
 };
 
@@ -51,13 +54,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(400).json({ error: 'Missing or invalid businessId' });
     }
     
-    if (!action || (action !== 'approve' && action !== 'reject')) {
+    if (!action || !['approve', 'request_changes', 'reject'].includes(action)) {
       return res.status(400).json({ error: 'Invalid action' });
     }
     
     // Validar longitud del notes para prevenir ataques
-    if (notes && (typeof notes !== 'string' || notes.length > 1000)) {
+    if (notes !== undefined && (typeof notes !== 'string' || notes.length > 1000)) {
       return res.status(400).json({ error: 'Notes field too long (max 1000 chars)' });
+    }
+    if ((action === 'request_changes' || action === 'reject') &&
+      (typeof notes !== 'string' || !notes.trim())) {
+      return res.status(400).json({ error: 'El mensaje de correcciones es obligatorio' });
     }
 
     const db = getAdminFirestore();
@@ -67,13 +74,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const businessSnap = await businessRef.get();
     
     if (businessSnap.exists) {
-      let businessData: Record<string, any>;
+      let reviewResult;
       try {
-        businessData = await reviewExistingBusiness({
+        reviewResult = await reviewExistingBusiness({
           db,
           businessId,
           adminUid: decoded.uid,
-          action,
+          // Alias temporal para clientes anteriores a R5E-B. En businesses,
+          // `reject` nunca rechaza la application: solicita correcciones.
+          action: action === 'approve' ? 'approve' : 'request_changes',
           notes,
         });
       } catch (error) {
@@ -83,6 +92,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         throw error;
       }
 
+      const businessData = reviewResult.business;
       if (action === 'approve') {
         
         // Enviar notificaciones (email y WhatsApp)
@@ -147,7 +157,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         
         return res.status(200).json({ ok: true, message: 'Business published successfully', businessId });
       } else {
-        return res.status(200).json({ ok: true, message: 'Business rejected, returned to draft' });
+        if (reviewResult.correctionNotification) {
+          await deliverBusinessCorrectionsEmail({
+            reference: reviewResult.correctionNotification.reference,
+            token,
+            businessId,
+            businessName: businessData?.name || businessData?.businessName || 'Sin nombre',
+            ownerEmail: businessData?.ownerEmail,
+            ownerName: businessData?.ownerName,
+            message: reviewResult.correctionNotification.message,
+          });
+        }
+        return res.status(200).json({ ok: true, message: 'Corrections requested; business returned to draft' });
       }
     }
     
@@ -163,6 +184,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     assertSupportedApplicationVersion(appData);
     const applicationV2 = isApplicationV2(appData);
     const applicationBusiness = getApplicationBusinessData(appData);
+
+    if (action === 'request_changes') {
+      return res.status(409).json({
+        error: 'Las correcciones posteriores pertenecen a un business existente.',
+      });
+    }
 
     if (applicationV2) {
       if (action !== 'approve') {

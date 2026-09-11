@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
@@ -16,7 +16,10 @@ const businesses: AdminBusinessRecord[] = [
   { id: 'draft', name: 'En borrador', category: null, businessStatus: 'draft', isActive: true, adminStatus: 'active', submittedAt: null },
 ];
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('R5E-A admin operational boundaries', () => {
   it('shows a new application only in Solicitudes', () => {
@@ -47,6 +50,26 @@ describe('R5E-A admin operational boundaries', () => {
     render(<AdminBusinessesOperations businesses={businesses} />);
     expect(screen.getByRole('button', { name: 'Publicar' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Aprobar/ })).toBeNull();
+  });
+
+  it('requires a real message and sends request_changes from the corrections dialog', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true }) });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<AdminBusinessesOperations businesses={businesses} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Pedir correcciones' }));
+    expect(screen.getByRole('dialog', { name: 'Pedir correcciones' })).toBeTruthy();
+    const message = screen.getByLabelText('¿Qué necesita corregir el propietario?');
+    fireEvent.change(message, { target: { value: '   ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar correcciones' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Escribe qué necesita corregir');
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fireEvent.change(message, { target: { value: 'Aclara la ubicación del negocio.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar correcciones' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
+      businessId: 'review', action: 'request_changes', notes: 'Aclara la ubicación del negocio.',
+    });
   });
 
   it('removes Inbox and pending businesses from operational navigation', () => {

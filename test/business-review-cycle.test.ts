@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
+  deliverBusinessCorrectionsEmail,
   deliverBusinessReviewTelegram,
   reviewExistingBusiness,
   submitBusinessForReview,
@@ -127,14 +128,19 @@ describe('0.2R.5C business review cycle', () => {
     const db = new FakeDb();
     db.documents.set('businesses/b1', { ...completeBusiness });
     await submitBusinessForReview(db as any, 'b1', 'owner-1');
-    db.documents.set('businesses/b1', {
-      ...db.documents.get('businesses/b1'),
-      businessStatus: 'draft',
-      description: 'Descripción corregida',
+    await reviewExistingBusiness({
+      db: db as any,
+      businessId: 'b1',
+      adminUid: 'admin',
+      action: 'request_changes',
+      notes: 'Aclara la ubicación del negocio',
     });
     const result = await submitBusinessForReview(db as any, 'b1', 'owner-1');
     expect(result.success).toBe(true);
     expect(db.documents.has('notificationDeliveries/business-review-submitted-b1-2')).toBe(true);
+    expect(db.documents.get('businesses/b1')?.reviewChangesRequest).toMatchObject({
+      status: 'resolved', resolvedByReviewVersion: 2,
+    });
   });
 
   it('Telegram contains no owner contact data and links to the admin panel', async () => {
@@ -147,7 +153,7 @@ describe('0.2R.5C business review cycle', () => {
       const payload = JSON.parse(init.body);
       expect(payload.text).toContain('Negocio: [dato omitido]');
       expect(payload.text).not.toContain('owner@example.com');
-      expect(payload.reply_markup.inline_keyboard[0][0].url).toContain('/admin/pending-businesses');
+      expect(payload.reply_markup.inline_keyboard[0][0].url).toContain('/admin/businesses?status=in_review');
       return { ok: true, json: async () => ({ ok: true }) } as Response;
     });
     await deliverBusinessReviewTelegram({
@@ -169,6 +175,9 @@ describe('0.2R.5C business review cycle', () => {
     });
     expect(result).toEqual({ sent: false, skipped: true });
     expect(fetchImpl).not.toHaveBeenCalled();
+    expect(db.documents.get('notificationDeliveries/d1')).toMatchObject({
+      status: 'skipped', skipReason: 'disabled',
+    });
   });
 
   it('admin publishes only an in_review business and preserves ownerId', async () => {
@@ -198,13 +207,58 @@ describe('0.2R.5C business review cycle', () => {
 
   it('admin corrections return the business to hidden draft', async () => {
     const db = new FakeDb();
-    db.documents.set('businesses/b1', { ...completeBusiness, businessStatus: 'in_review' });
+    db.documents.set('businesses/b1', {
+      ...completeBusiness,
+      businessStatus: 'in_review',
+      applicationStatus: 'approved',
+      sourceApplicationId: 'a1',
+      reviewSubmissionVersion: 3,
+    });
+    db.documents.set('applications/a1', { status: 'approved' });
     await reviewExistingBusiness({
-      db: db as any, businessId: 'b1', adminUid: 'admin', action: 'reject', notes: 'Corrige el horario',
+      db: db as any, businessId: 'b1', adminUid: 'admin', action: 'request_changes', notes: 'Corrige el horario',
     });
     expect(db.documents.get('businesses/b1')).toMatchObject({
-      ownerId: 'owner-1', businessStatus: 'draft', visibility: 'hidden', isActive: false,
+      ownerId: 'owner-1',
+      businessStatus: 'draft',
+      applicationStatus: 'approved',
+      visibility: 'hidden',
+      isActive: false,
+      reviewChangesRequest: {
+        message: 'Corrige el horario', reviewVersion: 3, status: 'pending',
+      },
     });
+    expect(db.documents.get('applications/a1')).toEqual({ status: 'approved' });
+    expect(db.documents.has('notificationDeliveries/business-review-changes-requested-b1-3')).toBe(true);
+  });
+
+  it('rejects an empty corrections message server-side', async () => {
+    const db = new FakeDb();
+    db.documents.set('businesses/b1', { ...completeBusiness, businessStatus: 'in_review' });
+    await expect(reviewExistingBusiness({
+      db: db as any, businessId: 'b1', adminUid: 'admin', action: 'request_changes', notes: '   ',
+    })).rejects.toThrow('obligatorio');
+    expect(db.documents.get('businesses/b1')?.businessStatus).toBe('in_review');
+  });
+
+  it('a corrections email failure does not undo the completed transition', async () => {
+    const db = new FakeDb();
+    db.documents.set('businesses/b1', { ...completeBusiness, businessStatus: 'in_review' });
+    const result = await reviewExistingBusiness({
+      db: db as any, businessId: 'b1', adminUid: 'admin', action: 'request_changes', notes: 'Corrige la ubicación',
+    });
+    const delivery = await deliverBusinessCorrectionsEmail({
+      reference: result.correctionNotification!.reference,
+      token: 'admin-token',
+      businessId: 'b1',
+      businessName: 'Café Seguro',
+      ownerEmail: 'owner@example.com',
+      message: 'Corrige la ubicación',
+      fetchImpl: vi.fn(async () => { throw new Error('SMTP unavailable'); }) as any,
+    });
+    expect(delivery.sent).toBe(false);
+    expect(db.documents.get('businesses/b1')?.businessStatus).toBe('draft');
+    expect(db.documents.get('notificationDeliveries/business-review-changes-requested-b1-1')?.status).toBe('failed');
   });
 
   it('owner profile edits during review atomically invalidate that review', () => {
@@ -212,6 +266,22 @@ describe('0.2R.5C business review cycle', () => {
     expect(action).toContain("const reviewInvalidated = currentStatus === 'in_review'");
     expect(action).toContain("businessStatus: 'draft'");
     expect(action).toContain('db.runTransaction');
+  });
+
+  it('owner saves preserve an approved application and pending correction metadata', () => {
+    const action = source('app/actions/businesses.ts');
+    expect(action).toContain("data.applicationStatus === 'approved'");
+    expect(action).toContain("applicationStatus: 'approved' as const");
+    expect(action).toContain("transaction.set(ref");
+    expect(action).toContain("{ merge: true }");
+    const allowlist = action.slice(action.indexOf('const ALLOWED_FIELDS'), action.indexOf('const parseJsonObject'));
+    expect(allowlist).not.toContain('reviewChangesRequest');
+  });
+
+  it('business review never sends an approved application back to needs_info', () => {
+    const workflow = source('lib/server/businessReviewWorkflow.ts');
+    expect(workflow).not.toContain("applicationStatus: 'needs_info'");
+    expect(workflow).not.toContain("applicationStatus: 'ready_for_review'");
   });
 
   it('legacy pending admin view keeps its server guard and redirects to the canonical in_review filter', () => {

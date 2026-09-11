@@ -63,8 +63,10 @@ function response(): MockResponse {
 
 function emailRequest(options: {
   token?: string;
-  type?: 'approved' | 'rejected' | 'welcome';
+  type?: 'approved' | 'rejected' | 'corrections' | 'welcome';
   to?: string;
+  businessId?: string;
+  rejectionNotes?: string;
 } = {}) {
   return {
     method: 'POST',
@@ -74,6 +76,8 @@ function emailRequest(options: {
       to: options.to ?? 'owner@example.test',
       businessName: 'Negocio seguro',
       ownerName: 'Propietario',
+      businessId: options.businessId,
+      rejectionNotes: options.rejectionNotes,
     },
   } as any;
 }
@@ -186,6 +190,24 @@ describe('Hotfix 0.2A.2: email authorization', () => {
     expect(JSON.stringify(res.body)).not.toContain('EMAIL_PASS');
     expect(JSON.stringify(res.body)).not.toContain('test-only-password');
     expect(mocks.createTransport).not.toHaveBeenCalled();
+  });
+
+  it('envía correcciones admin con mensaje escapado y enlace al business exacto', async () => {
+    mocks.verifyIdTokenOrThrow.mockResolvedValueOnce({
+      uid: 'admin-1', email: 'admin@example.test', admin: true,
+    });
+    const res = response();
+    await sendEmailNotification(emailRequest({
+      token: 'admin-token',
+      type: 'corrections',
+      businessId: 'business-1',
+      rejectionNotes: '<b>Corrige el horario</b>',
+    }), res as any);
+    expect(res.statusCode).toBe(200);
+    const message = mocks.sendMail.mock.calls[0][0];
+    expect(message.html).toContain('/dashboard/business-1');
+    expect(message.html).toContain('&lt;b&gt;Corrige el horario&lt;/b&gt;');
+    expect(message.html).not.toContain('<b>Corrige el horario</b>');
   });
 
   it('los callers legítimos reenvían su token verificado', () => {
