@@ -28,12 +28,50 @@ describe('R5E-A admin operational boundaries', () => {
     expect(screen.getByRole('button', { name: 'Aprobar solicitud' })).toBeTruthy();
   });
 
+  it('shows request counters and separates attention from history', () => {
+    render(<AdminApplicationsOperations applications={[
+      { id: 'new', name: 'Nueva', category: null, status: 'submitted', schemaVersion: 2, createdAt: null },
+      { id: 'info', name: 'Datos', category: null, status: 'needs_info', schemaVersion: 2, createdAt: null },
+      { id: 'approved', name: 'Histórica', category: null, status: 'approved', schemaVersion: 2, createdAt: null },
+    ]} />);
+    expect(screen.getByRole('region', { name: 'Solicitudes por atender' })).toHaveTextContent('Nuevas 1');
+    expect(screen.getByRole('region', { name: 'Historial de solicitudes' })).toHaveTextContent('Aprobadas 1');
+  });
+
   it('shows in_review in Negocios by default', () => {
     render(<AdminBusinessesOperations businesses={businesses} />);
     expect(screen.getByText('Por revisar')).toBeTruthy();
     expect(screen.getAllByText('En revisión')).toHaveLength(2);
     expect(screen.queryByRole('button', { name: 'Activar' })).toBeNull();
     expect(screen.queryByText('Ya publicado')).toBeNull();
+  });
+
+  it('shows business counters and supports a compact search', () => {
+    render(<AdminBusinessesOperations businesses={businesses} />);
+    expect(screen.getByRole('tab', { name: 'En revisión' })).toHaveTextContent('1');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Buscar negocios' }), { target: { value: 'Por revisar' } });
+    expect(screen.getByText('Por revisar')).toBeTruthy();
+  });
+
+  it('keeps published and paused mutually exclusive, including legacy active-by-default records', () => {
+    const operationalBusinesses = [
+      { id: 'active', name: 'Activo', category: null, businessStatus: 'published', isActive: true, adminStatus: null, submittedAt: null },
+      { id: 'legacy-active', name: 'Activo histórico', category: null, businessStatus: 'published', adminStatus: null, submittedAt: null } as AdminBusinessRecord,
+      { id: 'paused', name: 'Negocio pausado', category: null, businessStatus: 'published', isActive: false, adminStatus: 'paused', submittedAt: null },
+    ];
+    render(<AdminBusinessesOperations businesses={operationalBusinesses} />);
+    expect(screen.getByRole('tab', { name: 'Publicados' })).toHaveTextContent('2');
+    expect(screen.getByRole('tab', { name: 'Pausados' })).toHaveTextContent('1');
+    fireEvent.click(screen.getByRole('tab', { name: 'Publicados' }));
+    expect(screen.getByText('Activo')).toBeTruthy();
+    expect(screen.getByText('Activo histórico')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Negocio pausado' })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Pausados' }));
+    expect(screen.getByRole('heading', { name: 'Negocio pausado' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Todos' }));
+    expect(screen.getByText('Activo')).toBeTruthy();
+    expect(screen.getByText('Activo histórico')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Negocio pausado' })).toBeTruthy();
   });
 
   it('does not model in_review as a Solicitudes filter or action', () => {
@@ -90,9 +128,17 @@ describe('R5E-A admin operational boundaries', () => {
     render(<AdminBusinessesOperations businesses={businesses} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Publicados' }));
     expect(screen.getByText('Ya publicado')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Dashboard' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Administrar' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Ver' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Pausar' })).toBeTruthy();
+  });
+
+  it('keeps review decisions together with a preview of submitted data', () => {
+    render(<AdminBusinessesOperations businesses={[{ ...businesses[0], description: 'Descripción', contact: '9610000000', location: 'Centro', hours: 'Lun 9-18' }]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Revisar' }));
+    expect(screen.getByRole('dialog', { name: 'Por revisar' })).toHaveTextContent('Vista previa pública');
+    expect(screen.getByRole('dialog', { name: 'Por revisar' })).toHaveTextContent('Descripción');
+    expect(screen.getAllByRole('button', { name: 'Publicar' }).length).toBeGreaterThan(0);
   });
 
   it('keeps drafts visible through their canonical filter', () => {
@@ -106,5 +152,19 @@ describe('R5E-A admin operational boundaries', () => {
     for (const file of ['app/admin/(operations)/page.tsx', 'app/admin/(operations)/solicitudes/page.tsx', 'app/admin/businesses/page.tsx', 'app/admin/pending-businesses/page.tsx']) {
       expect(fs.readFileSync(path.join(process.cwd(), file), 'utf8')).toContain('requireAdminPage(');
     }
+  });
+
+  it('uses aggregate-only summary reads and replaces the desktop FAB with Alta asistida', () => {
+    const summary = fs.readFileSync(path.join(process.cwd(), 'lib/server/adminOperationsSummary.ts'), 'utf8');
+    const panel = fs.readFileSync(path.join(process.cwd(), 'app/admin/(operations)/page.tsx'), 'utf8');
+    const fab = fs.readFileSync(path.join(process.cwd(), 'components/admin/shared/AdminFab.tsx'), 'utf8');
+    expect(summary).toContain('.count().get()');
+    expect(summary).toContain("publishedTotal - pausedBusinesses");
+    expect(summary).toContain("where('isActive', '==', false)");
+    expect(panel).toContain('Necesita tu atención');
+    expect(panel).toContain('Negocios pausados');
+    expect(panel).toContain('/admin/solicitudes?status=needs_info');
+    expect(fab).toContain('+ Alta asistida');
+    expect(fab).toContain('lg:hidden');
   });
 });

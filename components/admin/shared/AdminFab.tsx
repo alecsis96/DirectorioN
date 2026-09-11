@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { BsMegaphone, BsPencilSquare, BsPlus, BsShop, BsX } from 'react-icons/bs';
@@ -33,7 +34,11 @@ export default function AdminFab() {
   if (!pathname?.startsWith('/admin')) return null;
 
   return (
-    <div className="fixed right-6 bottom-6 z-40 flex flex-col items-end gap-3">
+    <>
+      <Link href="/admin/alta-asistida" className="fixed bottom-6 right-8 z-40 hidden items-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-emerald-700 lg:inline-flex">
+        <BsPencilSquare className="text-base" /> + Alta asistida
+      </Link>
+      <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-3 lg:hidden">
       {isOpen
         ? FAB_ACTIONS.map((action) => {
             const Icon = action.icon;
@@ -58,10 +63,12 @@ export default function AdminFab() {
         type="button"
         onClick={() => setIsOpen((current) => !current)}
         aria-label={isOpen ? 'Cerrar acciones rápidas' : 'Abrir acciones rápidas'}
+        title={isOpen ? 'Cerrar acciones rápidas' : 'Abrir acciones rápidas'}
         className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-slate-900 text-white shadow-[0_18px_40px_rgba(15,23,42,0.28)] transition hover:bg-slate-800"
       >
         {isOpen ? <BsX className="text-2xl" /> : <BsPlus className="text-2xl" />}
       </button>
-    </div>
+      </div>
+    </>
   );
 }

@@ -78,6 +78,22 @@ describe('admin records observability', () => {
     ]));
   });
 
+  it('shows human state first and keeps contradictory legacy data in the technical disclosure', async () => {
+    const user = userEvent.setup();
+    const inconsistent = buildAdminObservability([], [
+      { id: 'legacy', data: { name: 'Estado cruzado', businessStatus: 'published', status: 'draft' } },
+    ]);
+    render(<AdminRecordsObservability {...inconsistent} />);
+    expect(screen.getByText('Publicado')).toBeInTheDocument();
+    expect(screen.getByText('⚠ Inconsistencia legacy detectada')).toBeInTheDocument();
+    expect(screen.queryByText('legacy: draft')).not.toBeInTheDocument();
+    const disclosure = screen.getByText('Ver datos técnicos').closest('details');
+    expect(disclosure).not.toHaveAttribute('open');
+    await user.click(screen.getByText('Ver datos técnicos'));
+    expect(disclosure).toHaveAttribute('open');
+    expect(screen.getByText('draft')).toBeInTheDocument();
+  });
+
   it('does not flag an ownerless legacy publication as unpublished', () => {
     const legacy = buildAdminObservability([], [
       { id: 'legacy-public', data: { name: 'Legacy visible', status: 'published' } },

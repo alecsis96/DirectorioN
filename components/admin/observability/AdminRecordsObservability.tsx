@@ -42,6 +42,14 @@ function Attention({ reasons }: { reasons: AdminApplicationObservation['attentio
 const includes = (values: Array<string | null>, search: string) =>
   !search || values.some(value => value?.toLowerCase().includes(search));
 
+function applicationStatusLabel(status: string) {
+  return ({ submitted: 'Nueva', pending: 'Nueva', solicitud: 'Nueva', needs_info: 'Necesita información', approved: 'Aprobada', rejected: 'Rechazada', deleted: 'Eliminada' } as Record<string, string>)[status] || status;
+}
+
+function businessStatusLabel(status: string) {
+  return ({ in_review: 'En revisión', published: 'Publicado', draft: 'Borrador', deleted: 'Eliminado', hidden: 'Oculto' } as Record<string, string>)[status] || status;
+}
+
 export default function AdminRecordsObservability({ applications, businesses }: {
   applications: AdminApplicationObservation[];
   businesses: AdminBusinessObservation[];
@@ -80,16 +88,11 @@ export default function AdminRecordsObservability({ applications, businesses }: 
         {visibleApplications.map(application => <article key={application.id} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-semibold text-gray-900">{application.businessName}</h3>
-            <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800">{application.status}</span>
+            <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800">{applicationStatusLabel(application.status)}</span>
           </div>
-          <p className="mt-1 break-all font-mono text-xs text-gray-500">applications/{application.id}</p>
-          <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
-            <div><dt className="text-gray-500">Correo</dt><dd>{application.email || '—'}</dd></div>
-            <div><dt className="text-gray-500">Business ID</dt><dd className="break-all">{application.businessId || '—'}</dd></div>
-            <div><dt className="text-gray-500">Admin status</dt><dd>{application.adminStatus || '—'}</dd></div>
-            <div><dt className="text-gray-500">Actualización</dt><dd>{application.updatedAt || application.createdAt || '—'}</dd></div>
-          </dl>
+          <p className="mt-1 text-sm text-gray-600">Actualización: {application.updatedAt || application.createdAt || '—'}</p>
           <Attention reasons={application.attention} />
+          <details className="mt-3 text-sm"><summary className="cursor-pointer font-semibold text-gray-700">Ver datos técnicos</summary><dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4"><div><dt className="text-gray-500">Ruta</dt><dd className="break-all font-mono text-xs">applications/{application.id}</dd></div><div><dt className="text-gray-500">Correo</dt><dd>{application.email || '—'}</dd></div><div><dt className="text-gray-500">Business ID</dt><dd className="break-all">{application.businessId || '—'}</dd></div><div><dt className="text-gray-500">Admin status</dt><dd>{application.adminStatus || '—'}</dd></div></dl></details>
         </article>)}
         {!visibleApplications.length && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-gray-500">No hay applications para este filtro.</p>}
       </div>
@@ -109,18 +112,13 @@ export default function AdminRecordsObservability({ applications, businesses }: 
           return <article key={business.id} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="font-semibold text-gray-900">{business.businessName}</h3>
-              <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">{business.businessStatus}</span>
-              {showLegacy && <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs text-gray-700">legacy: {business.legacyStatus}</span>}
+              <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">{businessStatusLabel(business.businessStatus)}</span>
+              {showLegacy && <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900">⚠ Inconsistencia legacy detectada</span>}
               {!business.ownerPresent && <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900">Sin propietario</span>}
             </div>
-            <p className="mt-1 break-all font-mono text-xs text-gray-500">businesses/{business.id}</p>
-            <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
-              <div><dt className="text-gray-500">Correo</dt><dd>{business.email || '—'}</dd></div>
-              <div><dt className="text-gray-500">Visibility</dt><dd>{business.visibility || '—'}</dd></div>
-              <div><dt className="text-gray-500">Source application</dt><dd className="break-all">{business.sourceApplicationId || '—'}</dd></div>
-              <div><dt className="text-gray-500">Application status</dt><dd>{business.relatedApplicationStatus || '—'}</dd></div>
-            </dl>
+            <p className="mt-1 text-sm text-gray-600">Actualización: {business.updatedAt || business.createdAt || '—'}</p>
             <Attention reasons={business.attention} />
+            <details className="mt-3 text-sm"><summary className="cursor-pointer font-semibold text-gray-700">Ver datos técnicos</summary><dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4"><div><dt className="text-gray-500">Ruta</dt><dd className="break-all font-mono text-xs">businesses/{business.id}</dd></div><div><dt className="text-gray-500">Correo</dt><dd>{business.email || '—'}</dd></div><div><dt className="text-gray-500">Legacy status</dt><dd>{business.legacyStatus || '—'}</dd></div><div><dt className="text-gray-500">Visibility</dt><dd>{business.visibility || '—'}</dd></div><div><dt className="text-gray-500">Source application</dt><dd className="break-all">{business.sourceApplicationId || '—'}</dd></div><div><dt className="text-gray-500">Application status</dt><dd>{business.relatedApplicationStatus || '—'}</dd></div></dl></details>
           </article>;
         })}
         {!visibleBusinesses.length && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-gray-500">No hay businesses para este filtro.</p>}

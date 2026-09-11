@@ -44,19 +44,19 @@ export default function AdminSidebar() {
   const showDebug = process.env.NODE_ENV === 'development';
 
   const navItems: NavItem[] = [
-    { section: true, label: 'Principal' },
+    { section: true, label: 'Operación' },
     { href: '/admin', label: 'Panel', icon: BsBarChart, description: 'Inicio administrativo' },
     { href: '/admin/solicitudes', label: 'Solicitudes', icon: BsFileText, description: 'Revision y decisiones' },
-    { href: '/admin/campaigns', label: 'Campaigns', icon: BsMegaphone, description: 'Hero y ofertas activas' },
+    { href: '/admin/campaigns', label: 'Campañas', icon: BsMegaphone, description: 'Hero y ofertas activas' },
     { href: '/admin/businesses', label: 'Negocios', icon: BsShop, description: 'Lista y acciones clave' },
-    { href: '/admin/observabilidad', label: 'Observabilidad', icon: BsBinoculars, description: 'Todos los estados y relaciones' },
-    { href: '/admin/configuracion', label: 'Configuración', icon: BsGear, description: 'Ajustes administrativos' },
     { href: '/admin/alta-asistida', label: 'Alta asistida', icon: BsPencilSquare, description: 'Alta guiada' },
-    { section: true, label: 'Secundario' },
-    ...(MONETIZATION_FEATURE_ENABLED ? [{ href: '/admin/payments', label: 'Pagos', icon: BsBoxSeam, description: 'Cobros y vencimientos' } as const] : []),
+    { section: true, label: 'Sistema' },
+    { href: '/admin/observabilidad', label: 'Observabilidad', icon: BsBinoculars, description: 'Todos los estados y relaciones' },
     { href: '/admin/reports', label: 'Reportes', icon: BsExclamationTriangle, description: 'Incidencias y denuncias' },
-    { href: '/admin/analytics', label: 'Analytics', icon: BsBarChart, description: 'Uso y comportamiento' },
-    { href: '/admin/stats', label: 'Stats', icon: BsGraphUp, description: 'Metricas globales' },
+    { href: '/admin/configuracion', label: 'Configuración', icon: BsGear, description: 'Ajustes administrativos' },
+    ...(MONETIZATION_FEATURE_ENABLED ? [{ href: '/admin/payments', label: 'Pagos', icon: BsBoxSeam, description: 'Cobros y vencimientos' } as const] : []),
+    { href: '/admin/analytics', label: 'Analítica', icon: BsBarChart, description: 'Uso y comportamiento' },
+    { href: '/admin/stats', label: 'Estadísticas', icon: BsGraphUp, description: 'Métricas globales' },
     { href: '/admin/reviews', label: 'Resenas', icon: BsStar, description: 'Moderacion' },
   ];
 

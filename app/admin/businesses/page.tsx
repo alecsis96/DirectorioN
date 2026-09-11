@@ -18,10 +18,15 @@ async function fetchBusinesses(): Promise<AdminBusinessRecord[]> {
       id: doc.id,
       name: data.businessName || data.name || 'Sin nombre',
       category: data.categoryName || data.category || null,
+      contact: data.phone || data.WhatsApp || data.whatsapp || data.contactEmail || null,
+      description: data.description || null,
+      location: data.address || data.location?.address || data.colonia || null,
+      hours: data.hours || null,
       businessStatus: data.businessStatus || (data.status === 'published' ? 'published' : 'draft'),
       isActive: data.isActive !== false,
       adminStatus: data.adminStatus || null,
       submittedAt: timestamp(data.submittedForReviewAt || data.updatedAt || data.createdAt),
+      updatedAt: timestamp(data.updatedAt || data.createdAt),
     };
   }).filter(business => business.businessStatus !== 'deleted' && business.adminStatus !== 'deleted')
     .sort((a, b) => String(b.submittedAt || '').localeCompare(String(a.submittedAt || '')));
