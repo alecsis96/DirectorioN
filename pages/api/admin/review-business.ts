@@ -14,6 +14,7 @@ import {
   deliverBusinessCorrectionsEmail,
   reviewExistingBusiness,
 } from '../../../lib/server/businessReviewWorkflow';
+import { resolveBusinessOwnerNotificationRecipient } from '../../../lib/server/businessOwnerNotificationRecipient';
 
 const limiter = rateLimit({ interval: 60000, uniqueTokenPerInterval: 20 });
 
@@ -159,11 +160,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       } else {
         let emailDelivery: Awaited<ReturnType<typeof deliverBusinessCorrectionsEmail>> | undefined;
         if (reviewResult.correctionNotification) {
+          const recipient = await resolveBusinessOwnerNotificationRecipient({
+            db,
+            auth,
+            businessId,
+            business: businessData,
+          });
           emailDelivery = await deliverBusinessCorrectionsEmail({
             reference: reviewResult.correctionNotification.reference,
             businessId,
             businessName: businessData?.name || businessData?.businessName || 'Sin nombre',
-            ownerEmail: businessData?.ownerEmail,
+            ownerEmail: recipient.email,
             ownerName: businessData?.ownerName,
             message: reviewResult.correctionNotification.message,
           });
@@ -171,7 +178,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         return res.status(200).json({
           ok: true,
           message: 'Corrections requested; business returned to draft',
-          email: emailDelivery?.sent ? 'sent' : 'failed',
+          email: {
+            status: emailDelivery?.sent ? 'sent' : emailDelivery?.skipped ? 'skipped' : 'failed',
+            ...(emailDelivery?.skipped && emailDelivery.skipReason === 'missing_owner_email'
+              ? { skipReason: 'missing_owner_email' }
+              : {}),
+          },
         });
       }
     }

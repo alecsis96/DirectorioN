@@ -148,7 +148,7 @@ describe('R5E-A admin operational boundaries', () => {
   });
 
   it('reports correction email status and offers a manual WhatsApp conversation only with a valid phone', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true, email: 'sent' }) });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true, email: { status: 'sent' } }) });
     vi.stubGlobal('fetch', fetchMock);
     render(<AdminBusinessesOperations businesses={[{ ...businesses[0], contact: '961 000 0000' }]} />);
     fireEvent.click(screen.getByRole('button', { name: 'Pedir correcciones' }));
@@ -160,15 +160,25 @@ describe('R5E-A admin operational boundaries', () => {
     expect(decodeURIComponent(whatsapp.getAttribute('href') || '')).toContain('Corrige el horario.');
   });
 
-  it('does not offer WhatsApp when the available contact is not a valid phone', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true, email: 'failed' }) });
+  it('explains a missing owner email while keeping manual WhatsApp available', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true, email: { status: 'skipped', skipReason: 'missing_owner_email' } }) });
     vi.stubGlobal('fetch', fetchMock);
-    render(<AdminBusinessesOperations businesses={[{ ...businesses[0], contact: 'contacto@example.test' }]} />);
+    render(<AdminBusinessesOperations businesses={[{ ...businesses[0], contact: '9610000000' }]} />);
     fireEvent.click(screen.getByRole('button', { name: 'Pedir correcciones' }));
     fireEvent.change(screen.getByLabelText('¿Qué necesita corregir el propietario?'), { target: { value: 'Corrige el horario.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Enviar correcciones' }));
-    await waitFor(() => expect(screen.getByText('No se pudo enviar el correo')).toBeTruthy());
-    expect(screen.queryByRole('link', { name: 'Abrir WhatsApp' })).toBeNull();
+    await waitFor(() => expect(screen.getByText('No encontramos un correo del propietario para notificarle.')).toBeTruthy());
+    expect(screen.getByRole('link', { name: 'Abrir WhatsApp' })).toBeTruthy();
+  });
+
+  it('keeps SMTP failures distinct from a missing recipient in the admin copy', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true, email: { status: 'failed' } }) });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<AdminBusinessesOperations businesses={businesses} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Pedir correcciones' }));
+    fireEvent.change(screen.getByLabelText('¿Qué necesita corregir el propietario?'), { target: { value: 'Corrige el horario.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar correcciones' }));
+    await waitFor(() => expect(screen.getByText('No se pudo enviar el correo.')).toBeTruthy());
   });
 
   it('keeps drafts visible through their canonical filter', () => {

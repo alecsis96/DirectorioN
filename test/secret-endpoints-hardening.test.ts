@@ -227,6 +227,28 @@ describe('Hotfix 0.2A.2: email authorization', () => {
     expect(message.html).not.toContain('<b>Corrige el horario</b>');
   });
 
+  it('clasifica un fallo SMTP sin persistir ni devolver su respuesta completa', async () => {
+    mocks.sendMail.mockRejectedValueOnce({ code: 'EAUTH', responseCode: 535, command: 'AUTH PLAIN', response: 'sensitive provider response' });
+    const result = await sendBusinessCorrectionsEmail({
+      to: 'owner@example.test', businessId: 'business-1', businessName: 'Negocio seguro', message: 'Corrige el horario',
+    });
+    expect(result).toEqual({
+      sent: false,
+      failureReason: 'smtp_auth_failed',
+      diagnostic: { errorCode: 'EAUTH', responseCode: 535, command: 'AUTH PLAIN' },
+    });
+    expect(JSON.stringify(result)).not.toContain('sensitive provider response');
+  });
+
+  it('reports missing email configuration without creating a transporter', async () => {
+    vi.stubEnv('EMAIL_PASS', '');
+    const result = await sendBusinessCorrectionsEmail({
+      to: 'owner@example.test', businessId: 'business-1', businessName: 'Negocio seguro', message: 'Corrige el horario',
+    });
+    expect(result).toEqual({ sent: false, failureReason: 'missing_email_configuration' });
+    expect(mocks.createTransport).not.toHaveBeenCalled();
+  });
+
   it('los callers legítimos reenvían su token verificado', () => {
     const adminCaller = readFileSync(
       resolve(process.cwd(), 'pages/api/admin/review-business.ts'),

@@ -275,13 +275,23 @@ describe('0.2R.5C business review cycle', () => {
       businessName: 'Café Seguro',
       ownerEmail: 'owner@example.com',
       message: 'Corrige la ubicación',
-      sendEmail: vi.fn(async () => ({ sent: false, errorCode: 'smtp_delivery_failed' })) as any,
+      sendEmail: vi.fn(async () => ({ sent: false, failureReason: 'smtp_auth_failed', diagnostic: { errorCode: 'EAUTH', responseCode: 535, command: 'AUTH PLAIN' } })) as any,
     });
     expect(delivery.sent).toBe(false);
     expect(db.documents.get('businesses/b1')?.businessStatus).toBe('draft');
     expect(db.documents.get('notificationDeliveries/business-review-changes-requested-b1-1')).toMatchObject({
-      status: 'failed', errorCode: 'smtp_delivery_failed',
+      status: 'failed', failureReason: 'smtp_auth_failed', smtpErrorCode: 'EAUTH', smtpResponseCode: 535, smtpCommand: 'AUTH PLAIN',
     });
+  });
+
+  it('keeps a missing owner recipient as a skipped delivery without changing ownership', async () => {
+    const db = new FakeDb();
+    const reference = db.doc('notificationDeliveries/d1');
+    const result = await deliverBusinessCorrectionsEmail({
+      reference: reference as any, businessId: 'b1', businessName: 'Café Seguro', message: 'Corrige la ubicación',
+    });
+    expect(result).toEqual({ sent: false, skipped: true, skipReason: 'missing_owner_email' });
+    expect(db.documents.get('notificationDeliveries/d1')).toMatchObject({ status: 'skipped', skipReason: 'missing_owner_email' });
   });
 
   it('uses the owner email, review message, and direct dashboard destination for corrections', async () => {

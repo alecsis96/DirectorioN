@@ -268,7 +268,7 @@ export async function deliverBusinessCorrectionsEmail(input: {
       { status: 'skipped', skipReason: 'missing_owner_email', completedAt: new Date() },
       { merge: true },
     ).catch(() => undefined);
-    return { sent: false, skipped: true };
+    return { sent: false, skipped: true, skipReason: 'missing_owner_email' as const };
   }
 
   try {
@@ -283,17 +283,20 @@ export async function deliverBusinessCorrectionsEmail(input: {
     await input.reference.set(
       {
         status: sent ? 'sent' : 'failed',
-        ...(result.errorCode ? { errorCode: result.errorCode } : {}),
+        ...(result.failureReason ? { failureReason: result.failureReason } : {}),
+        ...(result.diagnostic?.errorCode ? { smtpErrorCode: result.diagnostic.errorCode } : {}),
+        ...(result.diagnostic?.responseCode !== undefined ? { smtpResponseCode: result.diagnostic.responseCode } : {}),
+        ...(result.diagnostic?.command ? { smtpCommand: result.diagnostic.command } : {}),
         completedAt: new Date(),
       },
       { merge: true },
     );
-    return { sent, skipped: false, errorCode: result.errorCode };
+    return { sent, skipped: false, failureReason: result.failureReason };
   } catch {
     await input.reference.set(
-      { status: 'failed', errorCode: 'smtp_delivery_failed', completedAt: new Date() },
+      { status: 'failed', failureReason: 'smtp_unknown', completedAt: new Date() },
       { merge: true },
     ).catch(() => undefined);
-    return { sent: false, skipped: false, errorCode: 'smtp_delivery_failed' as const };
+    return { sent: false, skipped: false, failureReason: 'smtp_unknown' as const };
   }
 }
