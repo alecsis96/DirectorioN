@@ -157,10 +157,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         
         return res.status(200).json({ ok: true, message: 'Business published successfully', businessId });
       } else {
+        let emailDelivery: Awaited<ReturnType<typeof deliverBusinessCorrectionsEmail>> | undefined;
         if (reviewResult.correctionNotification) {
-          await deliverBusinessCorrectionsEmail({
+          emailDelivery = await deliverBusinessCorrectionsEmail({
             reference: reviewResult.correctionNotification.reference,
-            token,
             businessId,
             businessName: businessData?.name || businessData?.businessName || 'Sin nombre',
             ownerEmail: businessData?.ownerEmail,
@@ -168,7 +168,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             message: reviewResult.correctionNotification.message,
           });
         }
-        return res.status(200).json({ ok: true, message: 'Corrections requested; business returned to draft' });
+        return res.status(200).json({
+          ok: true,
+          message: 'Corrections requested; business returned to draft',
+          email: emailDelivery?.sent ? 'sent' : 'failed',
+        });
       }
     }
     

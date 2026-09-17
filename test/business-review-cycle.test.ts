@@ -143,6 +143,28 @@ describe('0.2R.5C business review cycle', () => {
     });
   });
 
+  it('delivers one new Telegram alert for a subsequent review but not for its retry', async () => {
+    vi.stubEnv('TELEGRAM_APPLICATION_ALERTS_ENABLED', 'true');
+    vi.stubEnv('TELEGRAM_BOT_TOKEN', 'server-secret');
+    vi.stubEnv('TELEGRAM_ADMIN_CHAT_ID', 'admin-chat');
+    const db = new FakeDb();
+    db.documents.set('businesses/b1', { ...completeBusiness });
+    await submitBusinessForReview(db as any, 'b1', 'owner-1');
+    await reviewExistingBusiness({
+      db: db as any, businessId: 'b1', adminUid: 'admin', action: 'request_changes', notes: 'Corrige la ubicación',
+    });
+    const resubmission = await submitBusinessForReview(db as any, 'b1', 'owner-1');
+    const fetchImpl = vi.fn(async () => ({ ok: true, json: async () => ({ ok: true }) } as Response));
+    await deliverBusinessReviewTelegram({
+      reference: resubmission.notification!.reference,
+      businessId: 'b1', businessName: 'Café Seguro', fetchImpl: fetchImpl as any,
+    });
+    const retry = await submitBusinessForReview(db as any, 'b1', 'owner-1');
+    expect(resubmission.notification!.reference.path).toBe('notificationDeliveries/business-review-submitted-b1-2');
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    expect(retry).toMatchObject({ success: true, idempotent: true });
+  });
+
   it('Telegram contains no owner contact data and links to the admin panel', async () => {
     vi.stubEnv('TELEGRAM_APPLICATION_ALERTS_ENABLED', 'true');
     vi.stubEnv('TELEGRAM_BOT_TOKEN', 'server-secret');
@@ -249,16 +271,38 @@ describe('0.2R.5C business review cycle', () => {
     });
     const delivery = await deliverBusinessCorrectionsEmail({
       reference: result.correctionNotification!.reference,
-      token: 'admin-token',
       businessId: 'b1',
       businessName: 'Café Seguro',
       ownerEmail: 'owner@example.com',
       message: 'Corrige la ubicación',
-      fetchImpl: vi.fn(async () => { throw new Error('SMTP unavailable'); }) as any,
+      sendEmail: vi.fn(async () => ({ sent: false, errorCode: 'smtp_delivery_failed' })) as any,
     });
     expect(delivery.sent).toBe(false);
     expect(db.documents.get('businesses/b1')?.businessStatus).toBe('draft');
-    expect(db.documents.get('notificationDeliveries/business-review-changes-requested-b1-1')?.status).toBe('failed');
+    expect(db.documents.get('notificationDeliveries/business-review-changes-requested-b1-1')).toMatchObject({
+      status: 'failed', errorCode: 'smtp_delivery_failed',
+    });
+  });
+
+  it('uses the owner email, review message, and direct dashboard destination for corrections', async () => {
+    const db = new FakeDb();
+    const reference = db.doc('notificationDeliveries/d1');
+    const sendEmail = vi.fn(async (input) => ({ sent: true }));
+    const result = await deliverBusinessCorrectionsEmail({
+      reference: reference as any,
+      businessId: 'b1',
+      businessName: 'Café Seguro',
+      ownerEmail: 'owner@example.com',
+      ownerName: 'Propietaria',
+      message: 'Corrige la ubicación',
+      sendEmail: sendEmail as any,
+    });
+    expect(result).toMatchObject({ sent: true });
+    expect(sendEmail).toHaveBeenCalledWith({
+      to: 'owner@example.com', businessId: 'b1', businessName: 'Café Seguro',
+      ownerName: 'Propietaria', message: 'Corrige la ubicación',
+    });
+    expect(db.documents.get('notificationDeliveries/d1')?.status).toBe('sent');
   });
 
   it('owner profile edits during review atomically invalidate that review', () => {

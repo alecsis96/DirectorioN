@@ -136,9 +136,39 @@ describe('R5E-A admin operational boundaries', () => {
   it('keeps review decisions together with a preview of submitted data', () => {
     render(<AdminBusinessesOperations businesses={[{ ...businesses[0], description: 'Descripción', contact: '9610000000', location: 'Centro', hours: 'Lun 9-18' }]} />);
     fireEvent.click(screen.getByRole('button', { name: 'Revisar' }));
-    expect(screen.getByRole('dialog', { name: 'Por revisar' })).toHaveTextContent('Vista previa pública');
+    expect(screen.getByRole('dialog', { name: 'Por revisar' })).toHaveTextContent('Vista previa · solo administradores');
     expect(screen.getByRole('dialog', { name: 'Por revisar' })).toHaveTextContent('Descripción');
     expect(screen.getAllByRole('button', { name: 'Publicar' }).length).toBeGreaterThan(0);
+    const source = fs.readFileSync(path.join(process.cwd(), 'components/admin/businesses/AdminBusinessesOperations.tsx'), 'utf8');
+    const adminPage = fs.readFileSync(path.join(process.cwd(), 'app/admin/businesses/page.tsx'), 'utf8');
+    const publicPage = fs.readFileSync(path.join(process.cwd(), 'app/negocios/[id]/page.tsx'), 'utf8');
+    expect(source).not.toContain('href={`/negocios/${reviewTarget.id}`}');
+    expect(adminPage).toContain("requireAdminPage('/admin/businesses')");
+    expect(publicPage).toContain('isVisible(data)');
+  });
+
+  it('reports correction email status and offers a manual WhatsApp conversation only with a valid phone', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true, email: 'sent' }) });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<AdminBusinessesOperations businesses={[{ ...businesses[0], contact: '961 000 0000' }]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Pedir correcciones' }));
+    fireEvent.change(screen.getByLabelText('¿Qué necesita corregir el propietario?'), { target: { value: 'Corrige el horario.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar correcciones' }));
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Correcciones solicitadas' })).toHaveTextContent('Correo enviado'));
+    const whatsapp = screen.getByRole('link', { name: 'Abrir WhatsApp' });
+    expect(whatsapp.getAttribute('href')).toContain('https://wa.me/529610000000?text=');
+    expect(decodeURIComponent(whatsapp.getAttribute('href') || '')).toContain('Corrige el horario.');
+  });
+
+  it('does not offer WhatsApp when the available contact is not a valid phone', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true, email: 'failed' }) });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<AdminBusinessesOperations businesses={[{ ...businesses[0], contact: 'contacto@example.test' }]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Pedir correcciones' }));
+    fireEvent.change(screen.getByLabelText('¿Qué necesita corregir el propietario?'), { target: { value: 'Corrige el horario.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar correcciones' }));
+    await waitFor(() => expect(screen.getByText('No se pudo enviar el correo')).toBeTruthy());
+    expect(screen.queryByRole('link', { name: 'Abrir WhatsApp' })).toBeNull();
   });
 
   it('keeps drafts visible through their canonical filter', () => {

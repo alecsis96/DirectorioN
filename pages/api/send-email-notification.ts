@@ -86,8 +86,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         break;
 
       case 'rejected':
-      case 'corrections':
         subject = `⚠️ Tu negocio "${subjectLabel(businessName)}" requiere ajustes`;
+        html = getRejectedTemplate(
+          escapeHtml(businessName),
+          escapeHtml(ownerName || 'Estimado usuario'),
+          rejectionNotes ? escapeHtml(rejectionNotes) : undefined,
+          businessId,
+        );
+        break;
+
+      case 'corrections':
+        subject = 'Tu negocio necesita algunos ajustes en YajaGon';
         html = getRejectedTemplate(
           escapeHtml(businessName),
           escapeHtml(ownerName || 'Estimado usuario'),

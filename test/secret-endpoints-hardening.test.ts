@@ -37,6 +37,7 @@ vi.mock('nodemailer', () => ({
 
 import { AuthorizationError } from '../lib/server/authorization';
 import { isCronRequestAuthorized } from '../lib/server/cronAuthorization';
+import { sendBusinessCorrectionsEmail } from '../lib/server/businessCorrectionsEmail';
 import sendEmailNotification from '../pages/api/send-email-notification';
 
 type MockResponse = {
@@ -205,7 +206,23 @@ describe('Hotfix 0.2A.2: email authorization', () => {
     }), res as any);
     expect(res.statusCode).toBe(200);
     const message = mocks.sendMail.mock.calls[0][0];
+    expect(message.subject).toBe('Tu negocio necesita algunos ajustes en YajaGon');
     expect(message.html).toContain('/dashboard/business-1');
+    expect(message.html).toContain('&lt;b&gt;Corrige el horario&lt;/b&gt;');
+    expect(message.html).not.toContain('<b>Corrige el horario</b>');
+  });
+
+  it('envía correcciones de revisión directamente con asunto, mensaje y enlace seguros', async () => {
+    const result = await sendBusinessCorrectionsEmail({
+      to: 'owner@example.test', businessId: 'business-1', businessName: 'Negocio seguro',
+      ownerName: 'Propietario', message: '<b>Corrige el horario</b>',
+    });
+    expect(result).toEqual({ sent: true });
+    const message = mocks.sendMail.mock.calls[0][0];
+    expect(message.to).toBe('owner@example.test');
+    expect(message.subject).toBe('Tu negocio necesita algunos ajustes en YajaGon');
+    expect(message.html).toContain('/dashboard/business-1');
+    expect(message.html).toContain('Corregir mi negocio');
     expect(message.html).toContain('&lt;b&gt;Corrige el horario&lt;/b&gt;');
     expect(message.html).not.toContain('<b>Corrige el horario</b>');
   });

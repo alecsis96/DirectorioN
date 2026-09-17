@@ -1,4 +1,5 @@
 import { isPublishReady } from '../businessStates';
+import { sendBusinessCorrectionsEmail } from './businessCorrectionsEmail';
 
 type FirestoreDb = ReturnType<typeof import('./firebaseAdmin').getAdminFirestore>;
 
@@ -255,14 +256,12 @@ export async function reviewExistingBusiness(input: {
 
 export async function deliverBusinessCorrectionsEmail(input: {
   reference: FirebaseFirestore.DocumentReference;
-  token: string;
   businessId: string;
   businessName: string;
   ownerEmail?: string;
   ownerName?: string;
   message: string;
-  baseUrl?: string;
-  fetchImpl?: typeof fetch;
+  sendEmail?: typeof sendBusinessCorrectionsEmail;
 }) {
   if (!input.ownerEmail) {
     await input.reference.set(
@@ -273,35 +272,28 @@ export async function deliverBusinessCorrectionsEmail(input: {
   }
 
   try {
-    const response = await (input.fetchImpl ?? fetch)(
-      `${input.baseUrl || process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/send-email-notification`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${input.token}`,
-        },
-        body: JSON.stringify({
-          type: 'corrections',
-          to: input.ownerEmail,
-          businessId: input.businessId,
-          businessName: input.businessName,
-          ownerName: input.ownerName,
-          rejectionNotes: input.message,
-        }),
-      },
-    );
-    const sent = response.ok;
+    const result = await (input.sendEmail ?? sendBusinessCorrectionsEmail)({
+      to: input.ownerEmail,
+      businessId: input.businessId,
+      businessName: input.businessName,
+      ownerName: input.ownerName,
+      message: input.message,
+    });
+    const sent = result.sent;
     await input.reference.set(
-      { status: sent ? 'sent' : 'failed', completedAt: new Date() },
+      {
+        status: sent ? 'sent' : 'failed',
+        ...(result.errorCode ? { errorCode: result.errorCode } : {}),
+        completedAt: new Date(),
+      },
       { merge: true },
     );
-    return { sent, skipped: false };
+    return { sent, skipped: false, errorCode: result.errorCode };
   } catch {
     await input.reference.set(
-      { status: 'failed', completedAt: new Date() },
+      { status: 'failed', errorCode: 'smtp_delivery_failed', completedAt: new Date() },
       { merge: true },
     ).catch(() => undefined);
-    return { sent: false, skipped: false };
+    return { sent: false, skipped: false, errorCode: 'smtp_delivery_failed' as const };
   }
 }
