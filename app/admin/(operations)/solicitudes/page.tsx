@@ -17,6 +17,10 @@ async function fetchApplications(): Promise<AdminApplicationRecord[]> {
   return snapshot.docs.map(doc => {
     const data = doc.data();
     const business = data.business && typeof data.business === 'object' ? data.business : data;
+    const informationRequest = data.informationRequest && typeof data.informationRequest === 'object'
+      ? data.informationRequest as Record<string, unknown> : null;
+    const duplicateAssessment = data.duplicateAssessment && typeof data.duplicateAssessment === 'object'
+      ? data.duplicateAssessment as Record<string, unknown> : null;
     return {
       id: doc.id,
       name: business.businessName || data.businessName || 'Sin nombre',
@@ -24,6 +28,21 @@ async function fetchApplications(): Promise<AdminApplicationRecord[]> {
       status: data.status || 'submitted',
       schemaVersion: data.schemaVersion || 1,
       createdAt: timestamp(data.createdAt || data.updatedAt),
+      ownerName: data.ownerName || data.contactName || null,
+      ownerEmail: data.ownerEmail || data.email || null,
+      ownerPhone: data.ownerPhone || data.phone || data.whatsapp || null,
+      whatsapp: business.whatsapp || data.whatsapp || null,
+      description: business.description || data.description || null,
+      businessId: typeof data.businessId === 'string' ? data.businessId : null,
+      rejectionReason: data.rejectionReason || data.rejectionNotes || data.adminNotes || null,
+      informationRequest: informationRequest && typeof informationRequest.message === 'string'
+        ? {
+          message: informationRequest.message,
+          requestedAt: timestamp(informationRequest.requestedAt),
+          status: 'pending' as const,
+          version: typeof informationRequest.version === 'number' ? informationRequest.version : undefined,
+        } : null,
+      duplicateSignal: duplicateAssessment?.isDuplicate === true ? 'Se detectó una posible solicitud duplicada.' : null,
     };
   }).filter(application => application.status !== 'deleted')
     .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));

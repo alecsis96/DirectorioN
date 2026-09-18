@@ -103,6 +103,13 @@ const persistedTimestampSchema = z.union([
   ),
 ]);
 
+const informationRequestSchema = z.object({
+  message: z.string().trim().min(1).max(1_000),
+  requestedAt: persistedTimestampSchema,
+  status: z.literal('pending'),
+  version: z.number().int().positive(),
+}).strict();
+
 export const ApplicationV2Schema = z
   .object({
     schemaVersion: z.literal(APPLICATION_V2_SCHEMA_VERSION),
@@ -131,6 +138,8 @@ export const ApplicationV2Schema = z
     rejectionReason: z.string().trim().max(1_000).optional(),
     adminNotes: z.string().trim().max(1_000).optional(),
     missingFields: z.array(z.string().trim().min(1).max(140)).max(50).optional(),
+    /** Administrative request during intake; it never changes ownership or a business. */
+    informationRequest: informationRequestSchema.optional(),
   })
   .strict();
 

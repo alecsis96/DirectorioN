@@ -26,9 +26,9 @@ export default function AdminNavigation({ variant = 'horizontal' }: AdminNavigat
   const [isOpen, setIsOpen] = useState(false);
 
   const navLinks = [
-    { href: '/admin/applications', label: 'Solicitudes iniciales', icon: BsClipboardCheck, description: 'Nuevas aplicaciones', emoji: '📋' },
-    { href: '/admin/pending-businesses', label: 'Negocios en revisión', icon: BsSearch, description: 'Pendientes de aprobar', emoji: '🔍' },
-    { href: '/admin/businesses', label: 'Negocios publicados', icon: BsShop, description: 'Activos en el sitio', emoji: '🏪' },
+    { href: '/admin', label: 'Panel', icon: BsHouseDoor, description: 'Centro de operaciones', emoji: '🏠' },
+    { href: '/admin/solicitudes', label: 'Solicitudes', icon: BsClipboardCheck, description: 'Revisión inicial', emoji: '📋' },
+    { href: '/admin/businesses', label: 'Negocios', icon: BsShop, description: 'Revisión y publicación', emoji: '🏪' },
     { href: '/admin/payments', label: 'Pagos y suspensiones', icon: BsCreditCard, description: 'Gestión financiera', emoji: '💳' },
     { href: '/admin/reports', label: 'Reportes', icon: BsExclamationTriangle, description: 'Denuncias de usuarios', emoji: '🚨' },
     { href: '/admin/analytics', label: 'Analytics', icon: BsBarChart, description: 'Análisis de datos', emoji: '📊' },

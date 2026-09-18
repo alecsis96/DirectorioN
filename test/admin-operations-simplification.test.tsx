@@ -79,6 +79,38 @@ describe('R5E-A admin operational boundaries', () => {
     expect(screen.queryByRole('tab', { name: 'En revisión' })).toBeNull();
   });
 
+  it('requires an explicit message before a new application can request information', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    render(<AdminApplicationsOperations applications={[{ id: 'application-1', name: 'Solicitud', category: 'Servicios', status: 'submitted', schemaVersion: 2, createdAt: null, ownerName: 'Responsable', ownerEmail: 'responsable@example.test' }]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Pedir información' }));
+    expect(screen.getByRole('dialog', { name: 'Pedir información' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar solicitud' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Escribe qué información necesita');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps the request message and gives operational feedback after confirmation', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ informationRequest: { message: 'Confirma la dirección.', requestedAt: '2026-09-17T00:00:00.000Z', version: 1 }, delivery: { status: 'sent' } }) });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<AdminApplicationsOperations applications={[{ id: 'application-1', name: 'Solicitud', category: 'Servicios', status: 'submitted', schemaVersion: 2, createdAt: null, ownerName: 'Responsable', ownerEmail: 'responsable@example.test', ownerPhone: '9610000000' }]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Pedir información' }));
+    fireEvent.change(screen.getByLabelText('¿Qué información necesitas del solicitante?'), { target: { value: 'Confirma la dirección.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar solicitud' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/admin/application-information-request');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ applicationId: 'application-1', action: 'request', message: 'Confirma la dirección.' });
+    expect(screen.getByRole('dialog', { name: 'Información solicitada' })).toHaveTextContent('Correo enviado');
+    expect(screen.getByRole('link', { name: 'Abrir WhatsApp' }).getAttribute('href')).toContain('wa.me/529610000000');
+  });
+
+  it('keeps approved applications historical and links their associated business', () => {
+    render(<AdminApplicationsOperations applications={[{ id: 'application-1', name: 'Aprobada', category: null, status: 'approved', schemaVersion: 2, createdAt: null, businessId: 'business-1' }]} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Aprobadas' }));
+    expect(screen.getByRole('link', { name: 'Ver negocio' }).getAttribute('href')).toBe('/admin/businesses?businessId=business-1');
+    expect(screen.queryByRole('button', { name: 'Aprobar solicitud' })).toBeNull();
+  });
+
   it('keeps the legacy pending route as an exact redirect', () => {
     const source = fs.readFileSync(path.join(process.cwd(), 'app/admin/pending-businesses/page.tsx'), 'utf8');
     expect(source).toContain("redirect('/admin/businesses?status=in_review')");
@@ -115,6 +147,9 @@ describe('R5E-A admin operational boundaries', () => {
     expect(source).not.toContain("label: 'Inbox'");
     expect(source).not.toContain("href: '/admin/pending-businesses'");
     expect(source).toContain("label: 'Panel'");
+    const legacyNavigation = fs.readFileSync(path.join(process.cwd(), 'components/AdminNavigation.tsx'), 'utf8');
+    expect(legacyNavigation).toContain("href: '/admin', label: 'Panel'");
+    expect(legacyNavigation).toContain("href: '/admin/solicitudes', label: 'Solicitudes'");
   });
 
   it('does not render plan filters or controls', () => {
@@ -192,6 +227,9 @@ describe('R5E-A admin operational boundaries', () => {
     for (const file of ['app/admin/(operations)/page.tsx', 'app/admin/(operations)/solicitudes/page.tsx', 'app/admin/businesses/page.tsx', 'app/admin/pending-businesses/page.tsx']) {
       expect(fs.readFileSync(path.join(process.cwd(), file), 'utf8')).toContain('requireAdminPage(');
     }
+    const requestRoute = fs.readFileSync(path.join(process.cwd(), 'app/api/admin/application-information-request/route.ts'), 'utf8');
+    expect(requestRoute).toContain('assertRevocationCheckedAdminToken');
+    expect(requestRoute).toContain("'Cache-Control': 'no-store'");
   });
 
   it('uses aggregate-only summary reads and replaces the desktop FAB with Alta asistida', () => {

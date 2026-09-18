@@ -31,7 +31,8 @@ function whatsappHref(business: AdminBusinessRecord, message: string) {
 
 export default function AdminBusinessesOperations({ businesses }: { businesses: AdminBusinessRecord[] }) {
   const requested = useSearchParams()?.get('status') || null;
-  const [filter, setFilter] = useState<Filter>(FILTERS.some(([id]) => id === requested) ? requested as Filter : 'in_review');
+  const requestedBusinessId = useSearchParams()?.get('businessId') || null;
+  const [filter, setFilter] = useState<Filter>(requestedBusinessId ? 'all' : FILTERS.some(([id]) => id === requested) ? requested as Filter : 'in_review');
   const [items, setItems] = useState(businesses);
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -50,7 +51,8 @@ export default function AdminBusinessesOperations({ businesses }: { businesses: 
     const query = search.trim().toLowerCase();
     return items.filter(business => {
       const matchesState = filter === 'all' || (filter === 'paused' ? isPaused(business) : filter === 'published' ? business.businessStatus === 'published' && !isPaused(business) : business.businessStatus === filter);
-      return matchesState && (!query || [business.name, business.category, business.contact].some(value => value?.toLowerCase().includes(query)));
+      const matchesRequestedBusiness = !requestedBusinessId || business.id === requestedBusinessId;
+      return matchesRequestedBusiness && matchesState && (!query || [business.name, business.category, business.contact].some(value => value?.toLowerCase().includes(query)));
     });
   }, [filter, items, search]);
 
