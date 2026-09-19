@@ -81,6 +81,7 @@ describe('admin access and server session', () => {
     const response = await POST(mutationRequest('POST', 'stale-token'));
     expect(response.status).toBe(401);
     expect(mocks.createSessionCookie).not.toHaveBeenCalled();
+    await expect(response.json()).resolves.toEqual({ ok: false, code: 'RECENT_LOGIN_REQUIRED' });
   });
 
   it('accepts /admin as next and rejects absolute, protocol-relative and backslash redirects', () => {

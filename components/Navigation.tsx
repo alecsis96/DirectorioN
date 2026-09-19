@@ -132,7 +132,8 @@ function NavigationContent() {
   const router = useRouter();
   const params = useSearchParams();
   const { favorites } = useFavorites();
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, serverSessionActive = true } = useAuth();
+  const sessionUser = serverSessionActive ? user : null;
   const [searchTerm, setSearchTerm] = useState('');
   const [showFiltersModal, setShowFiltersModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
@@ -462,8 +463,8 @@ function NavigationContent() {
             </Link>
             
             {/* Área de Usuario/Login */}
-            {user ? (
-              <UserDropdown user={user} isAdmin={isAdmin} onSignOut={handleSignOut} />
+            {sessionUser ? (
+              <UserDropdown user={sessionUser} isAdmin={isAdmin} onSignOut={handleSignOut} />
             ) : (
               <button
                 onClick={handleSignIn}
@@ -736,7 +737,7 @@ function NavigationContent() {
           </Link>
           
           {/* Botón de Perfil/Login en bottom nav */}
-          {user ? (
+          {sessionUser ? (
             <button
               onClick={() => setShowProfileModal(true)}
               className={`flex flex-col items-center gap-1 py-2 px-2 rounded-lg text-xs font-medium transition-colors ${
@@ -761,7 +762,7 @@ function NavigationContent() {
       </div>
 
       {/* Modal de Perfil Móvil */}
-      {showProfileModal && user && (
+      {showProfileModal && sessionUser && (
         <div 
           className="fixed inset-0 z-50 flex items-end bg-black/50 md:hidden" 
           onClick={() => setShowProfileModal(false)}
@@ -785,16 +786,16 @@ function NavigationContent() {
               
               {/* Info del Usuario */}
               <div className="flex items-center gap-3 py-3">
-                {user.photoURL ? (
-                  <img src={user.photoURL} alt="User" className="w-14 h-14 rounded-full object-cover border-2 border-gray-100" />
+                {sessionUser.photoURL ? (
+                  <img src={sessionUser.photoURL} alt="User" className="w-14 h-14 rounded-full object-cover border-2 border-gray-100" />
                 ) : (
                   <div className="flex h-14 w-14 items-center justify-center rounded-full bg-orange-500 text-xl font-bold text-white">
-                    {user.email?.[0].toUpperCase() || 'U'}
+                    {sessionUser.email?.[0].toUpperCase() || 'U'}
                   </div>
                 )}
                 <div className="flex-1 min-w-0">
-                  <p className="text-base font-bold text-gray-900 truncate">{user.displayName || 'Usuario'}</p>
-                  <p className="text-sm text-gray-500 truncate">{user.email}</p>
+                  <p className="text-base font-bold text-gray-900 truncate">{sessionUser.displayName || 'Usuario'}</p>
+                  <p className="text-sm text-gray-500 truncate">{sessionUser.email}</p>
                 </div>
               </div>
             </div>

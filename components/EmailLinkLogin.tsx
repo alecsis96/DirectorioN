@@ -25,6 +25,7 @@ export default function EmailLinkLogin({ initialEmail = '', emailLinkEnabled = t
   const emailEdited = useRef(false);
   const [emailReturn, setEmailReturn] = useState(false), [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false), [message, setMessage] = useState('');
+  const [confirmationRequired, setConfirmationRequired] = useState(false);
   useEffect(() => {
     let active = true;
     void (async () => {
@@ -34,13 +35,25 @@ export default function EmailLinkLogin({ initialEmail = '', emailLinkEnabled = t
       const returningByEmail = isSignInWithEmailLink(auth, window.location.href);
       setEmailReturn(returningByEmail);
       if (!returningByEmail && auth.currentUser) {
+        const localUser = auth.currentUser;
         try {
-          await writeSessionCookie(await auth.currentUser.getIdToken());
-          router.replace(safeNext);
+          const state = await writeSessionCookie(await localUser.getIdToken(true));
+          router.replace(safeNext.startsWith('/admin') && !state.isAdmin ? '/acceso-no-autorizado' : safeNext);
           router.refresh();
           return;
-        } catch {
-          setMessage('Tu sesión guardada venció. Entra de nuevo para continuar.');
+        } catch (error) {
+          if (!active) return;
+          const localEmail = typeof localUser.email === 'string' ? localUser.email.trim() : '';
+          if (localEmail && !emailEdited.current) {
+            setEmail(localEmail);
+            setKnownEmail(true);
+          }
+          if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'RECENT_LOGIN_REQUIRED') {
+            setConfirmationRequired(true);
+            setMessage('Confirma tu acceso para continuar.');
+          } else {
+            setMessage('No pudimos restaurar tu sesión. Confirma tu acceso para continuar.');
+          }
         }
       }
       void emailRequest({ action: 'context' }).then(context => {
@@ -75,7 +88,8 @@ export default function EmailLinkLogin({ initialEmail = '', emailLinkEnabled = t
     finally { setBusy(false); }
   }
   return <section className="mx-auto max-w-xl space-y-4 rounded-2xl border bg-white p-8">
-    <h1 className="text-2xl font-bold">Entrar en YajaGon</h1>
+    <h1 className="text-2xl font-bold">{confirmationRequired ? 'Confirma tu acceso' : 'Entrar en YajaGon'}</h1>
+    {confirmationRequired && <p className="text-sm text-gray-600">Tu sesión en este navegador necesita una confirmación antes de continuar.</p>}
     <form className="space-y-3" onSubmit={event => {
       event.preventDefault();
       if (emailReturn || showPassword) void enter();

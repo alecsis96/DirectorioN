@@ -18,21 +18,33 @@ import { writeSessionCookie } from "../lib/sessionCookie";
 export function useAuth() {
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [serverSessionActive, setServerSessionActive] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
     let unsubscribe = () => {};
+    let syncVersion = 0;
     void authPersistenceReady.then(() => {
       if (!active) return;
       unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+        const version = ++syncVersion;
         setUser(currentUser);
         setIsAdmin(false);
+        setServerSessionActive(false);
         try {
-          const state = await writeSessionCookie(currentUser ? await currentUser.getIdToken() : undefined);
-          if (active) setIsAdmin(currentUser !== null && state.isAdmin === true);
+          const token = currentUser ? await currentUser.getIdToken(true) : undefined;
+          if (currentUser && (!active || version !== syncVersion || auth.currentUser?.uid !== currentUser.uid)) return;
+          const state = await writeSessionCookie(token);
+          if (active && version === syncVersion) {
+            setServerSessionActive(state.authenticated === true);
+            setIsAdmin(currentUser !== null && state.authenticated === true && state.isAdmin === true);
+          }
         } catch {
-          if (active) setIsAdmin(false);
+          if (active && version === syncVersion) {
+            setServerSessionActive(false);
+            setIsAdmin(false);
+          }
         } finally {
           if (active) setLoading(false);
         }
@@ -42,7 +54,7 @@ export function useAuth() {
     return () => { active = false; unsubscribe(); };
   }, []);
 
-  return { user, isAdmin, loading };
+  return { user, isAdmin, serverSessionActive, loading };
 }
 
 /**

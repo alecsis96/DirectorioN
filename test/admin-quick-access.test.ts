@@ -8,6 +8,9 @@ it('shows the quick admin destination only behind the server-confirmed isAdmin s
   expect(navigation).toContain("...(isAdmin ? [{ icon: LayoutDashboard, label: 'Panel de administración', href: '/admin'");
   expect(navigation).toContain('{isAdmin ? (');
   expect(authHook).toContain('state.isAdmin === true');
+  expect(authHook).toContain('serverSessionActive');
   expect(authHook).not.toContain('hasAdminOverride');
   expect(authHook).not.toContain("claims?.admin");
+  expect(navigation).toContain('const sessionUser = serverSessionActive ? user : null;');
+  expect(navigation).toContain('{sessionUser ? (');
 });
