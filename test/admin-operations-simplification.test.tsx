@@ -220,7 +220,33 @@ describe('R5E-A admin operational boundaries', () => {
     render(<AdminBusinessesOperations businesses={businesses} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Borradores' }));
     expect(screen.getByText('En borrador')).toBeTruthy();
-    expect(screen.getByText('Borrador')).toBeTruthy();
+    expect(screen.getByText('Sin propietario')).toBeTruthy();
+  });
+
+  it('classifies owned drafts and pending corrections with contextual actions', () => {
+    render(<AdminBusinessesOperations businesses={[
+      { id: 'owned-draft', name: 'Pendiente', category: null, businessStatus: 'draft', isActive: true, adminStatus: 'active', submittedAt: null, hasOwner: true, responsiblePhone: '9610000000' },
+      { id: 'changes-draft', name: 'Correcciones', category: null, businessStatus: 'draft', isActive: true, adminStatus: 'active', submittedAt: null, hasOwner: true, responsiblePhone: '9610000000', reviewChangesRequest: { status: 'pending', message: 'Corrige el horario.', requestedAt: '2026-09-17T00:00:00.000Z', reviewVersion: 3 } },
+    ]} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Borradores' }));
+    expect(screen.getByText('Pendiente de completar')).toBeTruthy();
+    expect(screen.getByText('Correcciones pendientes')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Recordar' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Recordar correcciones' })).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: 'Abrir WhatsApp' })).toHaveLength(2);
+  });
+
+  it('prepares a draft reminder without claiming WhatsApp was sent', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ kind: 'corrections', delivery: { status: 'skipped', skipReason: 'missing_owner_email' } }) });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<AdminBusinessesOperations businesses={[{ id: 'draft', name: 'Correcciones', category: null, businessStatus: 'draft', isActive: true, adminStatus: 'active', submittedAt: null, hasOwner: true, responsiblePhone: '9610000000', reviewChangesRequest: { status: 'pending', message: 'Corrige el horario.', requestedAt: null, reviewVersion: 3 } }]} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Borradores' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Recordar correcciones' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/admin/business-draft-reminder');
+    expect(screen.getByRole('dialog', { name: 'Recordatorio preparado' })).toHaveTextContent('No encontramos correo del propietario.');
+    expect(screen.getAllByRole('link', { name: 'Abrir WhatsApp' })[1].getAttribute('href')).toContain('wa.me/529610000000');
+    expect(screen.queryByText('WhatsApp enviado')).toBeNull();
   });
 
   it('retains server-side admin authorization on every entry page', () => {

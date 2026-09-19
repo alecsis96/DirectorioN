@@ -63,3 +63,31 @@ export async function sendBusinessCorrectionsEmail(input: {
     return { sent: false, failureReason: smtpFailure(error), diagnostic: smtpDiagnostic(error) };
   }
 }
+
+/** Reminder for an existing draft. It shares the same server SMTP diagnostics as corrections. */
+export async function sendBusinessDraftReminderEmail(input: {
+  to: string;
+  businessId: string;
+  businessName: string;
+  ownerName?: string;
+  correctionsMessage?: string;
+}): Promise<BusinessCorrectionsEmailResult> {
+  const emailUser = process.env.EMAIL_USER;
+  const emailPass = process.env.EMAIL_PASS;
+  if (!emailUser || !emailPass) return { sent: false, failureReason: 'missing_email_configuration' };
+  const dashboardUrl = `${process.env.NEXT_PUBLIC_BASE_URL || 'https://www.yajagon.com'}/dashboard/${encodeURIComponent(input.businessId)}`;
+  const corrections = typeof input.correctionsMessage === 'string' && input.correctionsMessage.trim();
+  try {
+    const transporter = nodemailer.createTransport({ service: 'gmail', auth: { user: emailUser, pass: emailPass } });
+    await transporter.sendMail({
+      from: `"YajaGon" <${emailUser}>`, to: input.to,
+      subject: corrections ? 'Recuerda corregir tu negocio en YajaGon' : 'Tu negocio todavía está en borrador en YajaGon',
+      html: corrections
+        ? `<!doctype html><html lang="es"><body style="font-family:Arial,sans-serif;color:#333;line-height:1.6"><p>Hola ${escapeHtml(input.ownerName || 'usuario')},</p><p>Tu negocio <strong>${escapeHtml(input.businessName)}</strong> necesita estos ajustes:</p><blockquote style="margin:16px 0;padding:12px 16px;border-left:4px solid #f59e0b;background:#fff7ed">${escapeHtml(input.correctionsMessage || '')}</blockquote><p><a href="${dashboardUrl}" style="display:inline-block;background:#d97706;color:white;padding:12px 18px;border-radius:8px;text-decoration:none;font-weight:bold">Corregir mi negocio</a></p></body></html>`
+        : `<!doctype html><html lang="es"><body style="font-family:Arial,sans-serif;color:#333;line-height:1.6"><p>Hola ${escapeHtml(input.ownerName || 'usuario')},</p><p>Tu negocio <strong>${escapeHtml(input.businessName)}</strong> todavía está en borrador.</p><p>Cuando termines de completar la información, guarda los cambios y selecciona “Enviar a revisión” para que podamos publicarlo.</p><p><a href="${dashboardUrl}" style="display:inline-block;background:#2563eb;color:white;padding:12px 18px;border-radius:8px;text-decoration:none;font-weight:bold">Continuar editando mi negocio</a></p></body></html>`,
+    });
+    return { sent: true };
+  } catch (error) {
+    return { sent: false, failureReason: smtpFailure(error), diagnostic: smtpDiagnostic(error) };
+  }
+}
