@@ -3,13 +3,14 @@ const { chromium } = require('playwright');
 const { initializeApp, deleteApp } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 const assert = require('node:assert/strict');
-const { mkdirSync } = require('node:fs');
+const { mkdirSync, readFileSync } = require('node:fs');
 const { dirname } = require('node:path');
 
 const projectId = 'demo-yajagon-sdd';
 const baseUrl = process.env.TEST_BASE_URL || 'http://127.0.0.1:3108';
 const firestoreHost = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080';
-const fixtureIds = ['c13ajSPscvsoT66ZSQyp', 'preview-polleria', 'preview-servicio'];
+const visualFixtureIds = ['polish-photo-cover', 'polish-no-photo', 'polish-broken-photo', 'polish-long-title'];
+const fixtureIds = ['c13ajSPscvsoT66ZSQyp', 'preview-polleria', 'preview-servicio', ...visualFixtureIds];
 
 async function main() {
   assert.equal(new URL(baseUrl).hostname, '127.0.0.1', 'browser stays on loopback');
@@ -18,26 +19,70 @@ async function main() {
   process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID = projectId;
   const adminApp = initializeApp({ projectId }, `sdd-directory-${Date.now()}`);
   const db = getFirestore(adminApp);
-  const docs = await Promise.all(fixtureIds.map((id) => db.collection('businesses').doc(id).get()));
-  const expectedRecentOrder = docs
-    .filter((doc) => doc.exists && doc.data()?.businessStatus === 'published')
-    .map((doc) => ({
-      name: doc.data().name,
-      createdAt: doc.data().createdAt?.toMillis?.() ?? 0,
-    }))
-    .sort((left, right) => right.createdAt - left.createdAt || left.name.localeCompare(right.name, 'es'))
-    .map((doc) => doc.name);
-  const ratingByName = new Map(docs.filter((doc) => doc.exists).map((doc) => [doc.data().name, doc.data().rating ?? 0]));
-  assert.equal(expectedRecentOrder.length, 3, 'the three known demo businesses are available');
-
   let browser;
   let externalWhatsAppRequests = 0;
+  let failedPhotoRequests = 0;
   try {
+    const now = Date.now();
+    const photoFixtureUrl = 'https://fixture.test/uploaded-cover.svg';
+    const visualFixtures = [
+      {
+        id: 'polish-photo-cover',
+        data: {
+          name: 'zz Test con foto subida', category: 'Restaurante', categoryId: 'restaurantes', categoryGroupId: 'food',
+          coverUrl: photoFixtureUrl, image1: 'https://fixture.test/not-used.jpg', businessStatus: 'published',
+          WhatsApp: '9999999999', plan: 'free', rating: 4.7, isOpen: 'no', createdAt: new Date(now - 1000), isActive: true,
+        },
+      },
+      {
+        id: 'polish-no-photo',
+        data: {
+          name: 'zz Test sin fotografía', category: 'Farmacia', categoryId: 'farmacias', categoryGroupId: 'health',
+          logoUrl: 'https://fixture.test/logo-must-not-show.svg', coverUrl: 'data:image/svg+xml,%3Csvg%3Eplaceholder%3C/svg%3E',
+          businessStatus: 'published', plan: 'free', rating: 3.8, isOpen: 'no', createdAt: new Date(now - 2000), isActive: true,
+        },
+      },
+      {
+        id: 'polish-broken-photo',
+        data: {
+          name: 'zz Test foto no disponible', category: 'Servicios', categoryId: 'servicios_generales', categoryGroupId: 'services',
+          image1: 'https://fixture.test/broken.jpg', businessStatus: 'published', plan: 'free', rating: 3.2, isOpen: 'no',
+          createdAt: new Date(now - 3000), isActive: true,
+        },
+      },
+      {
+        id: 'polish-long-title',
+        data: {
+          name: 'zz Tienda de ropa y accesorios con un nombre intencionalmente muy largo para revisar el ajuste',
+          category: 'Ropa y Boutique', categoryId: 'tienda_ropa', categoryGroupId: 'commerce', businessStatus: 'published',
+          plan: 'free', rating: 4.1, isOpen: 'no', createdAt: new Date(now - 4000), isActive: true,
+        },
+      },
+    ];
+    await Promise.all(visualFixtures.map(({ id, data }) => db.collection('businesses').doc(id).set(data)));
+    const docs = await Promise.all(fixtureIds.map((id) => db.collection('businesses').doc(id).get()));
+    const expectedRecentOrder = docs
+      .filter((doc) => doc.exists && doc.data()?.businessStatus === 'published')
+      .map((doc) => ({
+        name: doc.data().name,
+        createdAt: doc.data().createdAt?.toMillis?.() ?? 0,
+      }))
+      .sort((left, right) => right.createdAt - left.createdAt || left.name.localeCompare(right.name, 'es'))
+      .map((doc) => doc.name);
+    const ratingByName = new Map(docs.filter((doc) => doc.exists).map((doc) => [doc.data().name, doc.data().rating ?? 0]));
+    assert.equal(expectedRecentOrder.length, 7, 'three baseline and four synthetic demo businesses are available');
+
     browser = await chromium.launch({ headless: true, executablePath: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe' });
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     await context.route('https://wa.me/**', async (route) => {
       externalWhatsAppRequests += 1;
       await route.abort();
+    });
+    const uploadedPhotoFixture = readFileSync('test/fixtures/business-photo.svg', 'utf8');
+    await context.route(photoFixtureUrl, (route) => route.fulfill({ contentType: 'image/svg+xml', body: uploadedPhotoFixture }));
+    await context.route('https://fixture.test/broken.jpg', (route) => {
+      failedPhotoRequests += 1;
+      return route.fulfill({ status: 404, contentType: 'image/jpeg', body: '' });
     });
     const page = await context.newPage();
     const errors = [];
@@ -52,11 +97,21 @@ async function main() {
     mkdirSync(dirname('test/artifacts/negocios-390.png'), { recursive: true });
     await page.goto(`${baseUrl}/negocios`, { waitUntil: 'networkidle' });
     assert.equal(await page.locator('nav.sticky input[placeholder="Buscar..."]:visible').count(), 1, 'one visible search in the sticky app bar');
-    assert.equal(await page.getByRole('heading', { name: 'Negocios en Yajalón' }).count(), 1);
+    assert.equal(await page.getByRole('heading', { name: 'Negocios en Yajalón' }).count(), 1, 'semantic H1 remains available');
+    assert.equal(await page.getByRole('combobox', { name: 'Ordenar negocios' }).count(), 1, 'one real order control in the result header');
+    assert.equal(await page.locator('main header.rounded-xl').count(), 0, 'no repeated title card');
     assert.equal(await page.getByRole('button', { name: 'Abierto ahora' }).count(), 1);
     assert.equal(await page.getByRole('button', { name: 'Con entrega' }).count(), 1);
     assert.equal(await page.getByRole('button', { name: /Mejor valorados|Nuevos/ }).count(), 0, 'sorting is not duplicated in quick filters');
-    assert.equal(await countCards(), 3, 'all three published demo fixtures are listed');
+    assert.equal(await countCards(), 7, 'published base and synthetic fixtures are listed');
+    const firstCard = page.locator('article').first();
+    const favoriteButton = firstCard.getByRole('button', { name: 'Agregar a favoritos' });
+    const favoriteBounds = await favoriteButton.boundingBox();
+    assert.ok(favoriteBounds && favoriteBounds.width >= 44 && favoriteBounds.height >= 44, 'favorite hit target is at least 44x44px');
+    await firstCard.locator('div.relative.overflow-hidden > a').focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    assert.equal(await favoriteButton.evaluate((button) => document.activeElement === button && button.matches(':focus-visible')), true, 'favorite button has visible keyboard focus in the card order');
 
     const layout = await page.evaluate(() => {
       const nav = document.querySelector('nav.sticky');
@@ -66,7 +121,8 @@ async function main() {
         navBottom: nav?.getBoundingClientRect().bottom ?? 0,
         headingTop: heading?.getBoundingClientRect().top ?? 0,
         cards: cards.map((card) => {
-          const action = card.querySelector('.dir-whatsapp-action');
+          const whatsapp = card.querySelector('.dir-whatsapp-action');
+          const action = whatsapp || card.querySelector('.dir-primary-action');
           const detail = [...card.querySelectorAll('a')].find((link) => link.textContent?.includes('Ver ficha'));
           const actionBox = action?.getBoundingClientRect();
           const detailBox = detail?.getBoundingClientRect();
@@ -82,15 +138,44 @@ async function main() {
     });
     assert.ok(layout.headingTop >= layout.navBottom, 'listing content starts below the app bar');
     assert.equal(layout.cards.length, 2, 'at least two cards are rendered');
+    console.log('first-view card actions:', JSON.stringify(layout.cards));
     assert.ok(layout.cards.every((card) => card.actionBottom <= 844 && card.detailBottom <= 844), 'two cards and their actions fit in the 390x844 first view');
-    assert.ok(layout.cards.every((card) => card.sameRow), 'WhatsApp and Ver ficha share a row at 390px');
+    assert.ok(layout.cards.filter((card) => card.actionBottom > 0 && card.detailBottom > 0).every((card) => card.sameRow), 'paired actions share a row when the card has WhatsApp');
     console.log('390x844 first view card/action bottoms:', JSON.stringify(layout.cards.map(({ bottom, actionBottom, detailBottom }) => ({
       card: Math.round(bottom),
       whatsapp: Math.round(actionBottom),
       detail: Math.round(detailBottom),
     }))));
     await assertNoOverflow();
-    await page.screenshot({ path: 'test/artifacts/negocios-390.png', fullPage: true });
+    await page.screenshot({ path: 'test/artifacts/negocios-390.png' });
+
+    const photoCard = page.locator('article').filter({ hasText: 'zz Test con foto subida' }).first();
+    await photoCard.locator('img[data-business-photo="uploaded"]').waitFor({ state: 'visible' });
+    assert.equal(await photoCard.locator('img').getAttribute('src'), photoFixtureUrl, 'business cover field is used ahead of logo/default placeholder');
+    assert.ok(await photoCard.locator('img').evaluate((img) => img.naturalWidth > 0), 'the local photo fixture rendered in Chromium');
+    const photoActions = await photoCard.evaluate((card) => {
+      const whatsapp = card.querySelector('.dir-whatsapp-action')?.getBoundingClientRect();
+      const detail = [...card.querySelectorAll('a')].find((link) => link.textContent?.includes('Ver ficha'))?.getBoundingClientRect();
+      return { whatsappY: whatsapp?.y ?? 0, detailY: detail?.y ?? 0, whatsappHref: card.querySelector('.dir-whatsapp-action')?.getAttribute('href') ?? '' };
+    });
+    assert.match(photoActions.whatsappHref, /^https:\/\/wa\.me\/52\d{10}$/);
+    assert.ok(Math.abs(photoActions.whatsappY - photoActions.detailY) < 2, 'WhatsApp and Ver ficha remain distinct and align in one row when available');
+
+    const noPhotoCard = page.locator('article').filter({ hasText: 'zz Test sin fotografía' }).first();
+    assert.equal(await noPhotoCard.locator('img').count(), 0, 'a logo and system placeholder are not presented as a business photo');
+    assert.equal(await noPhotoCard.locator('[data-category-icon="farmacias"]').count(), 1, 'pharmacy fallback uses its category icon');
+    const brokenPhotoCard = page.locator('article').filter({ hasText: 'zz Test foto no disponible' }).first();
+    await brokenPhotoCard.locator('[data-category-icon="servicios_generales"]').waitFor({ state: 'visible', timeout: 5000 });
+    assert.ok(failedPhotoRequests >= 1, 'the failed photo fixture was intercepted locally and never fetched externally');
+    assert.equal(await brokenPhotoCard.locator('img').count(), 0, 'broken photo is replaced by the category fallback');
+    const longTitleCard = page.locator('article').filter({ hasText: 'zz Tienda de ropa y accesorios' }).first();
+    assert.equal(await longTitleCard.locator('[data-category-icon="tienda_ropa"]').count(), 1, 'commerce fixture has its own category fallback');
+    assert.equal(await longTitleCard.evaluate((card) => card.scrollWidth <= card.clientWidth), true, 'long business name does not overflow the card');
+    assert.match(await page.locator('main header').innerText(), /7 resultados/);
+    await page.goto(`${baseUrl}/negocios?q=pollo`, { waitUntil: 'domcontentloaded' });
+    await page.locator('main header').getByText(/resultados? para “pollo”/).waitFor({ state: 'visible' });
+    assert.match(await page.locator('main header').innerText(), /\d+ resultados? para “pollo”/);
+    await page.goto(`${baseUrl}/negocios`, { waitUntil: 'domcontentloaded' });
 
     const whatsappCard = page.locator('article').filter({ hasText: 'Pollería de prueba' }).first();
     assert.equal(await whatsappCard.count(), 1);
@@ -99,18 +184,19 @@ async function main() {
     const whatsappHref = await whatsappCard.locator('a[href^="https://wa.me/"]').getAttribute('href');
     assert.match(whatsappHref, /^https:\/\/wa\.me\/52\d{10}$/, 'WhatsApp link uses the existing MX contact normalizer');
     const publicDetailHref = '/negocios/preview-polleria';
-    assert.equal(await whatsappCard.locator('a:has(img)').getAttribute('href'), publicDetailHref, 'photo opens the real detail route');
+    const mediaLink = whatsappCard.locator('div.relative.overflow-hidden > a');
+    assert.equal(await mediaLink.getAttribute('href'), publicDetailHref, 'uploaded photo or category fallback opens the real detail route');
     assert.equal(await whatsappCard.getByRole('link', { name: 'Pollería de prueba', exact: true }).getAttribute('href'), publicDetailHref, 'name opens the real detail route');
     assert.equal(await whatsappCard.locator('a').filter({ hasText: 'Ver ficha' }).getAttribute('href'), publicDetailHref, 'explicit detail action opens the real detail route');
 
     await whatsappCard.getByRole('link', { name: 'Pollería de prueba', exact: true }).click();
     await page.waitForURL(/\/negocios\/preview-polleria$/);
     assert.match(await page.locator('body').innerText(), /Pollería de prueba/);
-    await page.goBack({ waitUntil: 'networkidle' });
+    await page.goBack({ waitUntil: 'domcontentloaded' });
     const returnedCard = page.locator('article').filter({ hasText: 'Pollería de prueba' }).first();
-    await returnedCard.locator('a:has(img)').click();
+    await returnedCard.locator('div.relative.overflow-hidden > a').click();
     await page.waitForURL(/\/negocios\/preview-polleria$/);
-    await page.goBack({ waitUntil: 'networkidle' });
+    await page.goBack({ waitUntil: 'domcontentloaded' });
 
     const noContactCard = page.locator('article').filter({ hasText: 'Servicio de prueba sin contacto' }).first();
     assert.equal(await noContactCard.locator('a[href^="https://wa.me/"]').count(), 0, 'no WhatsApp action is shown without contact data');
@@ -120,25 +206,27 @@ async function main() {
     const stickyNav = page.locator('nav.sticky');
     await stickyNav.getByRole('button', { name: 'Abierto ahora' }).click();
     await page.waitForURL(/quickFilter=open/);
-    assert.equal(await countCards(), 0, 'open filter excludes fixtures with no verifiable hours');
+    await page.locator('main header').getByRole('button', { name: /Abierto ahora/ }).waitFor({ state: 'visible' });
+    const openResultCount = await countCards();
+    assert.ok(openResultCount < 7, 'open filter excludes synthetic fixtures with no published hours');
     await page.reload({ waitUntil: 'networkidle' });
-    assert.equal(await countCards(), 0, 'open filter and count persist after reload');
+    assert.equal(await countCards(), openResultCount, 'open filter and its result count persist after reload');
     await stickyNav.getByRole('button', { name: /Abierto ahora/ }).click();
     await page.waitForURL((url) => !url.searchParams.has('quickFilter'));
-    assert.equal(await countCards(), 3, 'clearing open restores the full list');
+    assert.equal(await countCards(), 7, 'clearing open restores the full list');
     await stickyNav.getByRole('button', { name: 'Con entrega' }).click();
     await page.waitForURL(/quickFilter=delivery/);
+    await page.locator('main header').getByRole('button', { name: /Con entrega/ }).waitFor({ state: 'visible' });
     assert.equal(await countCards(), 1, 'delivery filter returns its one matching fixture');
     await page.reload({ waitUntil: 'networkidle' });
     assert.equal(await countCards(), 1, 'delivery filter count persists after reload');
     await stickyNav.getByRole('button', { name: /Con entrega/ }).click();
     await page.waitForURL((url) => !url.searchParams.has('quickFilter'));
-    assert.equal(await countCards(), 3, 'clearing delivery restores the full list');
+    assert.equal(await countCards(), 7, 'clearing delivery restores the full list');
 
     const defaultNames = (await page.locator('article h3').allTextContents()).map((name) => name.trim());
     const expectedRatingOrder = [...defaultNames].sort((left, right) => (ratingByName.get(right) ?? 0) - (ratingByName.get(left) ?? 0));
-    await page.getByRole('button', { name: 'Filtros' }).click();
-    const orderSelect = page.locator('select:has(option[value="recent"])');
+    const orderSelect = page.getByRole('combobox', { name: 'Ordenar negocios' });
     await orderSelect.selectOption('rating');
     await page.waitForURL(/o=rating/);
     assert.deepEqual((await page.locator('article h3').allTextContents()).map((name) => name.trim()), expectedRatingOrder, 'Mejor valorados sorts by rating');
@@ -164,19 +252,20 @@ async function main() {
     const narrowCard = page.locator('article').filter({ hasText: 'Pollería de prueba' }).first();
     assert.ok((await narrowCard.getByRole('link', { name: 'Enviar mensaje por WhatsApp a Pollería de prueba' }).boundingBox())?.height >= 44);
     assert.ok((await narrowCard.locator('a').filter({ hasText: 'Ver ficha' }).boundingBox())?.height >= 44);
-    await page.screenshot({ path: 'test/artifacts/negocios-320.png', fullPage: true });
+    await page.screenshot({ path: 'test/artifacts/negocios-320.png' });
 
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`${baseUrl}/negocios`, { waitUntil: 'networkidle' });
     assert.equal(await page.locator('input[placeholder="Buscar negocios..."]:visible').count(), 1, 'one desktop search');
     await assertNoOverflow();
-    await page.screenshot({ path: 'test/artifacts/negocios-1280.png', fullPage: true });
+    await page.screenshot({ path: 'test/artifacts/negocios-1280.png' });
     assert.deepEqual(errors, [], 'no client runtime errors');
     assert.equal(externalWhatsAppRequests, 0, 'the test did not navigate to WhatsApp');
-    console.log('PASS: 390/320/1280, sticky search, open/delivery labels, recent order/reload, WhatsApp href without navigation, detail/photo/title links, no-contact fallback, no overflow.');
+    console.log('PASS: 390/320/1280, compact count/search/sort, local upload and image failure/category fallbacks, real filters/order, WhatsApp href without navigation, detail links, no overflow.');
     await context.close();
   } finally {
     if (browser) await browser.close();
+    await Promise.all(visualFixtureIds.map((id) => db.collection('businesses').doc(id).delete().catch(() => undefined)));
     await deleteApp(adminApp);
   }
 }

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="Imagen sintética de prueba">
+  <rect width="640" height="420" fill="#e8efe8"/>
+  <circle cx="515" cy="92" r="42" fill="#f5b36d"/>
+  <path d="M0 300 150 195l104 78 124-142 262 169v120H0Z" fill="#b7c9ba"/>
+  <path d="M0 338c106-76 212-70 320 0s214 73 320-3v85H0Z" fill="#e6ad65"/>
+  <rect x="210" y="210" width="220" height="132" rx="16" fill="#fffaf0"/>
+  <path d="M245 270h150M255 300h130" stroke="#536b5c" stroke-width="14" stroke-linecap="round"/>
+</svg>

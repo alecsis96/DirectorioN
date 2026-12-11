@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Heart, MessageCircle, Star } from "lucide-react";
+import { Briefcase, Building2, CalendarDays, GraduationCap, Heart, HeartPulse, Home, MessageCircle, Pill, Scissors, ShoppingBag, Star, Store, Stethoscope, Utensils, Wrench, type LucideIcon } from "lucide-react";
 import { FaMotorcycle } from "react-icons/fa";
 import { waLink } from "../lib/helpers/contact";
 import { normalizeWhatsAppRecipient } from "../lib/adminApplicationContact";
@@ -10,6 +10,8 @@ import { trackCTA, trackBusinessInteraction } from "../lib/telemetry";
 import type { Business, BusinessPreview } from "../types/business";
 import { useFavorites } from "../context/FavoritesContext";
 import { generateBusinessPlaceholder } from "../lib/placeholderGenerator";
+import { getPublicBusinessPhoto } from "../lib/businessCardMedia";
+import { resolveCategory, type CategoryGroupId } from "../lib/categoriesCatalog";
 import { asPlanInput, getEffectivePublicVariant } from "../lib/businessPlanVisibility";
 import { resolveCardStatusChip } from "./businessCardContent";
 
@@ -119,6 +121,57 @@ function getFallbackLogo(business: CardBusiness, isPremium: boolean) {
   );
 }
 
+const CATEGORY_FALLBACKS: Record<CategoryGroupId, LucideIcon> = {
+  food: Utensils,
+  commerce: ShoppingBag,
+  services: Briefcase,
+  health: HeartPulse,
+  home: Home,
+  events: CalendarDays,
+  education: GraduationCap,
+  other: Store,
+};
+
+const SPECIFIC_CATEGORY_FALLBACKS: Record<string, LucideIcon> = {
+  farmacias: Pill,
+  clinica: Stethoscope,
+  barberia: Scissors,
+  estetica: Scissors,
+  taller_mecanico: Wrench,
+  ferreterias: Wrench,
+};
+
+function getCategoryFallbackIcon(business: CardBusiness): LucideIcon {
+  const resolved = resolveCategory(business.categoryId || business.categoryName || business.category);
+  return SPECIFIC_CATEGORY_FALLBACKS[resolved.categoryId] ?? CATEGORY_FALLBACKS[resolved.groupId] ?? Building2;
+}
+
+function FavoriteButton({
+  isFavorite,
+  isTogglingFavorite,
+  onClick,
+  quiet = false,
+}: {
+  isFavorite: boolean;
+  isTogglingFavorite: boolean;
+  onClick: (event: React.MouseEvent<HTMLButtonElement>) => void;
+  quiet?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={isTogglingFavorite}
+      className={quiet
+        ? "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-700"
+        : "absolute right-3 top-3 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/95 shadow-lg transition sm:h-10 sm:w-10"}
+      aria-label={isFavorite ? "Quitar de favoritos" : "Agregar a favoritos"}
+    >
+      <Heart className={`h-[18px] w-[18px] ${isFavorite ? "fill-rose-600 text-rose-600" : "text-slate-500"}`} />
+    </button>
+  );
+}
+
 const BusinessCard: React.FC<Props> = ({ business, onViewDetails, directoryMode = false }) => {
   const businessId = business?.id || (business as any)?.businessId || undefined;
   const planInput = asPlanInput({
@@ -128,7 +181,8 @@ const BusinessCard: React.FC<Props> = ({ business, onViewDetails, directoryMode 
   const plan = ("plan" in business || "featured" in business) ? getEffectivePublicVariant(planInput) : "free";
   const styles = CARD_STYLES[plan];
   const isPremium = plan !== "free";
-  const imageSrc = getBusinessImage(business) || getFallbackLogo(business, isPremium);
+  const directoryPhoto = directoryMode ? getPublicBusinessPhoto(business) : null;
+  const imageSrc = directoryMode ? directoryPhoto : getBusinessImage(business) || getFallbackLogo(business, isPremium);
   const directoryWhatsApp = directoryMode ? normalizeWhatsAppRecipient(business.WhatsApp) : "";
   const whatsappHref = directoryMode
     ? directoryWhatsApp ? waLink(directoryWhatsApp) : ""
@@ -138,6 +192,8 @@ const BusinessCard: React.FC<Props> = ({ business, onViewDetails, directoryMode 
   const { favorites, addFavorite, removeFavorite } = useFavorites();
   const isFavorite = businessId ? favorites.includes(businessId) : false;
   const [isTogglingFavorite, setIsTogglingFavorite] = useState(false);
+  const [photoLoadFailed, setPhotoLoadFailed] = useState(false);
+  const directoryPhotoRef = useRef<HTMLImageElement>(null);
   const isInteractive = !directoryMode && Boolean(onViewDetails);
   const isClosed = statusChip?.tone === "closed";
   const hasEnvio = business.hasEnvio === true;
@@ -146,6 +202,12 @@ const BusinessCard: React.FC<Props> = ({ business, onViewDetails, directoryMode 
   const sponsorSocialProof = showSponsorSocialProof
     ? `(${Number(business.rating).toFixed(1)} - ${reviewCount} reseñas)`
     : null;
+  const CategoryIcon = getCategoryFallbackIcon(business);
+
+  useEffect(() => {
+    const image = directoryPhotoRef.current;
+    setPhotoLoadFailed(Boolean(imageSrc && image?.complete && image.naturalWidth === 0));
+  }, [imageSrc]);
 
   const handleViewDetails = () => {
     if (!onViewDetails) return;
@@ -195,7 +257,9 @@ const BusinessCard: React.FC<Props> = ({ business, onViewDetails, directoryMode 
 
   return (
     <article
-      className={`${styles.wrapper} ${
+      className={`${directoryMode
+        ? "relative rounded-xl border border-slate-200 bg-white transition-colors hover:border-slate-300"
+        : styles.wrapper} ${
         isInteractive
           ? "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/60 focus-visible:ring-offset-2 active:scale-[0.995]"
           : ""
@@ -206,20 +270,16 @@ const BusinessCard: React.FC<Props> = ({ business, onViewDetails, directoryMode 
       tabIndex={isInteractive ? 0 : undefined}
       aria-label={isInteractive ? `Abrir detalle de ${business.name}` : undefined}
     >
-      <button
-        type="button"
-        onClick={handleFavoriteToggle}
-        disabled={isTogglingFavorite}
-        className={`absolute right-3 top-3 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/95 shadow-lg transition sm:h-10 sm:w-10 ${
-          isTogglingFavorite ? "scale-95 opacity-70" : "hover:scale-105"
-        }`}
-        aria-label={isFavorite ? "Quitar de favoritos" : "Agregar a favoritos"}
-      >
-        <Heart className={`h-4 w-4 ${isFavorite ? "fill-red-500 text-red-500" : "text-slate-400"}`} />
-      </button>
+      {!directoryMode ? (
+        <FavoriteButton
+          isFavorite={isFavorite}
+          isTogglingFavorite={isTogglingFavorite}
+          onClick={handleFavoriteToggle}
+        />
+      ) : null}
 
-      <div className={`flex items-start gap-3 ${styles.content}`}>
-        <div className={`relative shrink-0 ${isPremium ? "pt-6" : "pt-2"}`}>
+      <div className={`flex items-start gap-3 ${directoryMode ? "p-3" : styles.content}`}>
+        <div className={`relative shrink-0 ${directoryMode ? "" : isPremium ? "pt-6" : "pt-2"}`}>
           {isPremium ? (
             <span
               className={`absolute left-0 top-0 z-10 inline-flex rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] ${styles.badge}`}
@@ -228,7 +288,18 @@ const BusinessCard: React.FC<Props> = ({ business, onViewDetails, directoryMode 
             </span>
           ) : null}
 
-          <div className={`relative overflow-hidden rounded-[18px] ${styles.media} ${styles.mediaSize} ${isPremium ? "mt-1" : ""}`}>
+          <div className={`relative overflow-hidden ${directoryMode ? "h-[84px] w-[84px] rounded-lg bg-slate-100" : `rounded-[18px] ${styles.media} ${styles.mediaSize} ${isPremium ? "mt-1" : ""}`}`}>
+            {directoryMode && (!imageSrc || photoLoadFailed) ? (
+              <div
+                className="flex h-full w-full items-center justify-center bg-slate-100 text-slate-700"
+                role="img"
+                aria-label={`${business.category || "Negocio"} sin fotografía`}
+                data-category-fallback={resolveCategory(business.categoryId || business.categoryName || business.category).groupId}
+                data-category-icon={resolveCategory(business.categoryId || business.categoryName || business.category).categoryId}
+              >
+                <CategoryIcon aria-hidden="true" className="h-8 w-8 stroke-[1.6]" />
+              </div>
+            ) : null}
             {detailHref ? (
               <Link
                 href={detailHref}
@@ -236,16 +307,33 @@ const BusinessCard: React.FC<Props> = ({ business, onViewDetails, directoryMode 
                 aria-label={`Ver ficha de ${business.name}`}
                 className="dir-focusable block h-full w-full"
               >
-                <img src={imageSrc} alt={`Imagen de ${business.name}`} className="h-full w-full object-cover object-center" />
+                {imageSrc && !photoLoadFailed ? (
+                  <img
+                    src={imageSrc}
+                    alt={`Fotografía de ${business.name}`}
+                    className="h-full w-full object-cover object-center"
+                    ref={directoryMode ? directoryPhotoRef : undefined}
+                    onError={directoryMode ? () => setPhotoLoadFailed(true) : undefined}
+                    data-business-photo={directoryMode ? "uploaded" : undefined}
+                  />
+                ) : null}
               </Link>
             ) : (
-              <img src={imageSrc} alt={`Imagen de ${business.name}`} className="h-full w-full object-cover object-center" />
+              imageSrc && !photoLoadFailed ? (
+                <img
+                  src={imageSrc}
+                  alt={`Fotografía de ${business.name}`}
+                  className="h-full w-full object-cover object-center"
+                  ref={directoryMode ? directoryPhotoRef : undefined}
+                  onError={directoryMode ? () => setPhotoLoadFailed(true) : undefined}
+                />
+              ) : null
             )}
           </div>
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className={`${isPremium ? "mt-0.5" : "mt-2.5"} flex items-start`}>
+          <div className={`${directoryMode ? "" : isPremium ? "mt-0.5" : "mt-2.5"} flex items-start gap-1`}>
             <h3 className={`min-w-0 flex-1 font-bold tracking-tight text-gray-900 ${styles.title}`}>
               {detailHref ? (
                 <Link
@@ -259,6 +347,14 @@ const BusinessCard: React.FC<Props> = ({ business, onViewDetails, directoryMode 
                 <span className="line-clamp-2">{business.name}</span>
               )}
             </h3>
+            {directoryMode ? (
+              <FavoriteButton
+                isFavorite={isFavorite}
+                isTogglingFavorite={isTogglingFavorite}
+                onClick={handleFavoriteToggle}
+                quiet
+              />
+            ) : null}
           </div>
 
           {(business.category || business.colonia) ? (
@@ -318,7 +414,7 @@ const BusinessCard: React.FC<Props> = ({ business, onViewDetails, directoryMode 
                   href={whatsappHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="dir-whatsapp-action dir-focusable inline-flex min-h-11 min-w-[104px] flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold transition sm:px-3 sm:text-sm"
+                  className="dir-whatsapp-action dir-focusable inline-flex min-h-11 min-w-[104px] max-w-[220px] flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold transition sm:px-3 sm:text-sm"
                   aria-label={`Enviar mensaje por WhatsApp a ${business.name}`}
                   onClick={() => trackCTA("whatsapp", businessId || "", business.name)}
                 >
@@ -329,7 +425,7 @@ const BusinessCard: React.FC<Props> = ({ business, onViewDetails, directoryMode 
                 <button
                   type="button"
                   disabled
-                  className="inline-flex min-h-11 min-w-[104px] flex-1 cursor-default items-center justify-center gap-1.5 rounded-lg bg-gray-200 px-2 text-[13px] font-semibold text-gray-500 sm:px-3 sm:text-sm"
+                  className="inline-flex min-h-11 min-w-[104px] max-w-[220px] flex-1 cursor-default items-center justify-center gap-1.5 rounded-lg bg-gray-200 px-2 text-[13px] font-semibold text-gray-500 sm:px-3 sm:text-sm"
                   aria-label={`Negocio cerrado: ${business.name}`}
                 >
                   <MessageCircle className="h-4 w-4 shrink-0" />
@@ -340,7 +436,7 @@ const BusinessCard: React.FC<Props> = ({ business, onViewDetails, directoryMode 
                 <Link
                   href={detailHref}
                   onClick={handleDirectoryDetailsClick}
-                  className={`${whatsappHref ? 'dir-secondary-action' : 'dir-primary-action'} dir-focusable inline-flex min-h-11 min-w-[104px] flex-1 items-center justify-center gap-1 rounded-lg px-2 text-[13px] font-semibold transition sm:px-3 sm:text-sm`}
+                  className={`${whatsappHref ? 'dir-secondary-action' : 'dir-primary-action'} dir-focusable inline-flex min-h-11 min-w-[104px] max-w-[220px] flex-1 items-center justify-center gap-1 rounded-lg px-2 text-[13px] font-semibold transition sm:px-3 sm:text-sm`}
                   aria-label={`Ver ficha de ${business.name}`}
                 >
                   Ver ficha <span aria-hidden="true">›</span>

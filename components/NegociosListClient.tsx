@@ -633,30 +633,36 @@ export default function NegociosListClient({
         )}
 
         <header className="mb-3">
-          <div className="rounded-xl border border-gray-200 bg-white px-3 py-2 shadow-sm sm:px-4 sm:py-3">
-            <div className="flex flex-col gap-2">
-              <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <h1 className="dir-brand-text text-lg font-bold tracking-tight sm:text-2xl">
-                    Negocios en Yajalón
-                  </h1>
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  <span className="dir-neutral-pill inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold">
-                    {paginated.total} resultados
-                  </span>
-                  {hasGeoActive ? (
-                    <button
-                      type="button"
-                      onClick={clearGeoFilters}
-                      className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 transition hover:bg-amber-100"
-                    >
-                      Cerca de ti ({radiusKm} km)
-                    </button>
-                  ) : null}
-                </div>
-              </div>
+          <h1 className="sr-only">Negocios en Yajalón</h1>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <p className="dir-brand-text min-w-0 text-sm font-semibold" aria-live="polite" aria-atomic="true">
+              {paginated.total} {paginated.total === 1 ? 'resultado' : 'resultados'}
+              {uiFilters.query ? <> para <span className="font-medium">“{uiFilters.query}”</span></> : null}
+            </p>
+            <label className="flex min-h-10 items-center gap-2 text-sm font-medium text-slate-700">
+              <span>Ordenar</span>
+              <select
+                aria-label="Ordenar negocios"
+                value={uiFilters.order === 'az' ? 'name' : uiFilters.order}
+                onChange={(event) => updateFilters({ order: event.target.value === 'name' ? 'az' : event.target.value as SortMode }, { resetPage: true })}
+                className="dir-filter-input min-h-10 rounded-lg border border-slate-300 bg-white px-2.5 text-sm font-semibold"
+              >
+                <option value="destacado">Destacados</option>
+                <option value="rating">Mejor valorados</option>
+                <option value="name">Nombre (A-Z)</option>
+                <option value="recent">Nuevos</option>
+              </select>
+            </label>
+            {hasGeoActive ? (
+              <button
+                type="button"
+                onClick={clearGeoFilters}
+                className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                Cerca de ti ({radiusKm} km)
+              </button>
+            ) : null}
+          </div>
 
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div className="hidden items-center justify-center gap-1 rounded-xl bg-gray-100 p-1 sm:flex sm:justify-start">
@@ -805,8 +811,6 @@ export default function NegociosListClient({
                   ) : null}
                 </div>
               ) : null}
-            </div>
-          </div>
         </header>
 
         {heroCampaign ? (

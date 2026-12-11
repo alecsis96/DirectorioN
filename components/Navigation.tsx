@@ -963,30 +963,32 @@ function NavigationContent() {
                 </select>
               </div>
 
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Ordenar por
-                </label>
-                <select
-                  value={params?.get('o') || 'destacado'}
-                  onChange={(e) => {
-                    const nextParams = new URLSearchParams(params?.toString() ?? '');
-                    if (e.target.value && e.target.value !== 'destacado') {
-                      nextParams.set('o', e.target.value);
-                    } else {
-                      nextParams.delete('o');
-                    }
-                    nextParams.delete('p');
-                    router.push(`${pathname}?${nextParams.toString()}`);
-                  }}
-                  className="dir-filter-input w-full rounded-lg border border-gray-300 px-4 py-2 text-sm"
-                >
-                  <option value="destacado">Destacados</option>
-                  <option value="rating">Mejor valorados</option>
-                  <option value="name">Nombre (A-Z)</option>
-                  <option value="recent">Nuevos</option>
-                </select>
-              </div>
+              {pathname !== '/negocios' ? (
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    Ordenar por
+                  </label>
+                  <select
+                    value={params?.get('o') || 'destacado'}
+                    onChange={(e) => {
+                      const nextParams = new URLSearchParams(params?.toString() ?? '');
+                      if (e.target.value && e.target.value !== 'destacado') {
+                        nextParams.set('o', e.target.value);
+                      } else {
+                        nextParams.delete('o');
+                      }
+                      nextParams.delete('p');
+                      router.push(`${pathname}?${nextParams.toString()}`);
+                    }}
+                    className="dir-filter-input w-full rounded-lg border border-gray-300 px-4 py-2 text-sm"
+                  >
+                    <option value="destacado">Destacados</option>
+                    <option value="rating">Mejor valorados</option>
+                    <option value="name">Nombre (A-Z)</option>
+                    <option value="recent">Nuevos</option>
+                  </select>
+                </div>
+              ) : null}
 
               <div className="flex gap-3 pt-4">
                 <button
