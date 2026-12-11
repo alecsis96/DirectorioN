@@ -252,12 +252,12 @@ const BusinessCard: React.FC<Props> = ({ business, onViewDetails }) => {
               {statusChip ? (
                 <span
                   className={`inline-flex items-center gap-1.5 text-[11px] font-semibold ${
-                    statusChip.tone === "open" ? styles.status.open : styles.status.closed
+                    statusChip.tone === "open" ? `${styles.status.open} dir-open-status` : styles.status.closed
                   }`}
                 >
                   <span
                     className={`h-1.5 w-1.5 rounded-full ${
-                      statusChip.tone === "open" ? styles.status.dotOpen : styles.status.dotClosed
+                      statusChip.tone === "open" ? `${styles.status.dotOpen} dir-open-dot` : styles.status.dotClosed
                     }`}
                   />
                   {statusChip.label}
@@ -284,7 +284,7 @@ const BusinessCard: React.FC<Props> = ({ business, onViewDetails }) => {
                 href={whatsappHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`inline-flex h-10 w-full items-center justify-center gap-2 rounded-2xl px-3 text-[13px] font-semibold transition sm:h-10 sm:text-sm ${styles.cta}`}
+                className={`dir-whatsapp-action inline-flex h-10 w-full items-center justify-center gap-2 rounded-2xl px-3 text-[13px] font-semibold transition sm:h-10 sm:text-sm ${styles.cta}`}
                 aria-label={`Enviar mensaje por WhatsApp a ${business.name}`}
                 onClick={(event) => {
                   event.stopPropagation();

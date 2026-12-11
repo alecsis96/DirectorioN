@@ -603,21 +603,21 @@ export default function NegociosListClient({
     'inline-flex items-center gap-2 rounded-full bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-800';
 
   return (
-    <main className="min-h-screen overflow-x-clip bg-gradient-to-b from-white to-gray-50 font-sans text-gray-800">
+    <main className="directory-palette min-h-screen overflow-x-clip bg-slate-50 font-sans text-slate-800">
       <section className="mx-auto max-w-6xl px-4 py-2 pb-24 sm:px-6 md:pb-10">
         {/* Breadcrumbs con Schema.org - Solo cuando hay filtros activos (evita redundancia con nav inferior) */}
         {(uiFilters.category || uiFilters.colonia) && (
           <nav aria-label="Breadcrumb" className="mb-4">
             <ol className="flex items-center gap-2 text-sm" itemScope itemType="https://schema.org/BreadcrumbList">
               <li itemProp="itemListElement" itemScope itemType="https://schema.org/ListItem">
-                <a href="/" itemProp="item" className="text-emerald-600 hover:text-emerald-700 font-medium">
+                <a href="/" itemProp="item" className="dir-brand-link font-medium hover:underline">
                   <span itemProp="name">Inicio</span>
                 </a>
                 <meta itemProp="position" content="1" />
               </li>
               <li className="text-gray-400">/</li>
               <li itemProp="itemListElement" itemScope itemType="https://schema.org/ListItem">
-                <a href="/negocios" itemProp="item" className="text-emerald-600 hover:text-emerald-700 font-medium">
+                <a href="/negocios" itemProp="item" className="dir-brand-link font-medium hover:underline">
                   <span itemProp="name">Negocios</span>
                 </a>
                 <meta itemProp="position" content="2" />
@@ -650,8 +650,8 @@ export default function NegociosListClient({
             <div className="flex flex-col gap-4">
               <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-emerald-700">Explora Yajalon</p>
-                  <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-gray-900 md:text-4xl">
+                  <p className="dir-brand-text text-[11px] font-semibold uppercase tracking-[0.2em]">Explora Yajalon</p>
+                  <h1 className="dir-brand-text mt-1.5 text-2xl font-bold tracking-tight md:text-4xl">
                     Negocios y promociones en Yajalon
                   </h1>
                   <p className="mt-1.5 max-w-2xl text-sm leading-6 text-gray-600 md:text-base">
@@ -660,7 +660,7 @@ export default function NegociosListClient({
                 </div>
 
                 <div className="flex flex-wrap gap-2">
-                  <span className="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+                  <span className="dir-neutral-pill inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold">
                     {paginated.total} resultados
                   </span>
                   {hasGeoActive ? (
@@ -681,8 +681,8 @@ export default function NegociosListClient({
                     onClick={() => setViewMode('list')}
                     className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-all ${
                       viewMode === 'list'
-                        ? 'bg-white text-gray-900 shadow-sm'
-                        : 'text-gray-600 hover:text-gray-900'
+                        ? 'dir-nav-current shadow-sm'
+                        : 'dir-brand-link hover:underline'
                     }`}
                   >
                     <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -694,8 +694,8 @@ export default function NegociosListClient({
                     onClick={() => setViewMode('map')}
                     className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-all ${
                       viewMode === 'map'
-                        ? 'bg-white text-gray-900 shadow-sm'
-                        : 'text-gray-600 hover:text-gray-900'
+                        ? 'dir-nav-current shadow-sm'
+                        : 'dir-brand-link hover:underline'
                     }`}
                   >
                     <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -710,7 +710,7 @@ export default function NegociosListClient({
                     <button
                       type="button"
                       onClick={clearAllFilters}
-                      className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 transition hover:border-gray-300 hover:bg-gray-50 sm:text-sm"
+                      className="dir-secondary-control inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition sm:text-sm"
                     >
                       Limpiar filtros
                     </button>
@@ -739,7 +739,7 @@ export default function NegociosListClient({
                           { resetPage: true },
                         )
                       }
-                      className="inline-flex items-center gap-2 rounded-full bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
+                      className="dir-filter-active inline-flex items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold transition"
                     >
                       {uiFilters.category}
                       <span aria-hidden>x</span>
@@ -754,7 +754,7 @@ export default function NegociosListClient({
                           { resetPage: true },
                         )
                       }
-                      className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                      className="dir-filter-active inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition"
                     >
                       {selectedCategoryGroupLabel}
                       <span aria-hidden>x</span>
@@ -764,7 +764,7 @@ export default function NegociosListClient({
                     <button
                       type="button"
                       onClick={() => updateFilters({ colonia: '' }, { resetPage: true })}
-                      className="inline-flex items-center gap-2 rounded-full bg-blue-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-blue-700"
+                      className="dir-filter-active inline-flex items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold transition"
                     >
                       {selectedColoniaLabel}
                       <span aria-hidden>x</span>
@@ -774,7 +774,7 @@ export default function NegociosListClient({
                     <button
                       type="button"
                       onClick={() => updateFilters({ order: DEFAULT_ORDER }, { resetPage: true })}
-                      className="inline-flex items-center gap-2 rounded-full bg-purple-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-purple-700"
+                      className="dir-filter-active inline-flex items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold transition"
                     >
                       {uiFilters.order === 'rating' ? 'Mejor calificados' : 'A-Z'}
                       <span aria-hidden>x</span>
@@ -784,7 +784,7 @@ export default function NegociosListClient({
                     <button
                       type="button"
                       onClick={() => setQuickFilterOpen(false)}
-                      className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                      className="dir-open-chip inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition"
                     >
                       Abiertos ahora
                       <span aria-hidden>x</span>
@@ -794,7 +794,7 @@ export default function NegociosListClient({
                     <button
                       type="button"
                       onClick={() => setQuickFilterDelivery(false)}
-                      className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                      className="dir-filter-active inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition"
                     >
                       Con envio
                       <span aria-hidden>x</span>
@@ -804,7 +804,7 @@ export default function NegociosListClient({
                     <button
                       type="button"
                       onClick={() => setQuickFilterTopRated(false)}
-                      className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                      className="dir-filter-active inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition"
                     >
                       4.5+
                       <span aria-hidden>x</span>
@@ -814,7 +814,7 @@ export default function NegociosListClient({
                     <button
                       type="button"
                       onClick={() => setQuickFilterNew(false)}
-                      className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                      className="dir-filter-active inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition"
                     >
                       Nuevos
                       <span aria-hidden>x</span>
@@ -1194,7 +1194,7 @@ export default function NegociosListClient({
                         
                         {/* BotÃ³n "Cargar mÃ¡s" para negocios gratuitos */}
                         {hasMoreFreeBusinesses && (
-                          <div className="flex flex-col items-center gap-3 mt-6 p-6 bg-gradient-to-br from-emerald-50 to-teal-50 rounded-xl border-2 border-emerald-200">
+                          <div className="flex flex-col items-center gap-3 mt-6 p-6 bg-white rounded-xl border border-slate-200">
                             <div className="text-center">
                               <p className="text-sm font-semibold text-gray-700 mb-1">
                                 Mostrando {displayedFreeBusinesses.length} de {freeBusinesses.length} negocios
@@ -1205,7 +1205,7 @@ export default function NegociosListClient({
                             </div>
                             <button
                               onClick={() => setFreeBusinessesLimit(prev => prev + 10)}
-                              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 transition-all shadow-md hover:shadow-lg hover:scale-105 active:scale-95"
+                              className="dir-secondary-action inline-flex items-center justify-center gap-2 rounded-lg px-6 py-3 text-sm font-bold transition-all hover:shadow-md"
                             >
                               <span>Cargar 10 mas</span>
                               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

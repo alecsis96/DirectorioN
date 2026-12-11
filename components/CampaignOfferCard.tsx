@@ -39,10 +39,7 @@ export default function CampaignOfferCard({ campaign, onOpenBusiness }: Props) {
       ? 'border-amber-200 bg-[linear-gradient(155deg,#fff9ea_0%,#fff0c5_58%,#f5d984_100%)] shadow-[0_16px_32px_rgba(120,88,18,0.14)]'
       : 'border-emerald-200 bg-[linear-gradient(155deg,#f2fff8_0%,#d8f7e5_56%,#b6e9cb_100%)] shadow-[0_16px_30px_rgba(16,118,82,0.12)]';
 
-  const ctaClasses =
-    campaign.tone === 'premium'
-      ? 'bg-[#0f7a47] text-white shadow-[0_10px_22px_rgba(15,122,71,0.28)] hover:bg-[#0b6238]'
-      : 'bg-emerald-600 text-white shadow-[0_10px_22px_rgba(5,150,105,0.22)] hover:bg-emerald-700';
+  const ctaClasses = whatsappHref ? 'dir-whatsapp-action' : 'dir-primary-action';
 
   return (
     <article

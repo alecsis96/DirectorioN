@@ -2,6 +2,125 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Scoped only to the home, directory results, and their shared navigation. */
+.directory-palette {
+  --directory-navy: #17324d;
+  --directory-orange: #9a3412;
+  --directory-orange-hover: #7c2d12;
+  --directory-green: #166534;
+  --directory-green-hover: #14532d;
+  --directory-green-soft: #f0fdf4;
+  --directory-neutral: #f8fafc;
+  --directory-neutral-hover: #f1f5f9;
+  --directory-border: #cbd5e1;
+  --directory-text: #1e293b;
+  --directory-muted: #475569;
+}
+
+.directory-palette .dir-brand-text,
+.directory-palette .dir-brand-link {
+  color: var(--directory-navy);
+}
+
+.directory-palette .dir-brand-link:hover {
+  color: var(--directory-navy);
+  background-color: var(--directory-neutral-hover);
+}
+
+.directory-palette .dir-nav-current,
+.directory-palette .dir-filter-active {
+  border-color: var(--directory-navy);
+  background-color: var(--directory-navy);
+  color: #fff;
+}
+
+.directory-palette .dir-filter-active:hover {
+  background-color: #102a43;
+}
+
+.directory-palette .dir-secondary-control {
+  border-color: var(--directory-border);
+  background-color: #fff;
+  color: var(--directory-navy);
+}
+
+.directory-palette .dir-secondary-control:hover {
+  border-color: var(--directory-navy);
+  background-color: var(--directory-neutral-hover);
+  color: var(--directory-navy);
+}
+
+.directory-palette .dir-secondary-action {
+  border: 1px solid var(--directory-navy);
+  background-color: #fff;
+  color: var(--directory-navy);
+}
+
+.directory-palette .dir-secondary-action:hover {
+  background-color: var(--directory-neutral-hover);
+}
+
+.directory-palette .dir-primary-action {
+  background-color: var(--directory-orange);
+  color: #fff;
+}
+
+.directory-palette .dir-primary-action:hover {
+  background-color: var(--directory-orange-hover);
+}
+
+.directory-palette .dir-open-active,
+.directory-palette .dir-whatsapp-action {
+  background-color: var(--directory-green);
+  color: #fff;
+}
+
+.directory-palette .dir-open-active:hover,
+.directory-palette .dir-whatsapp-action:hover {
+  background-color: var(--directory-green-hover);
+  color: #fff;
+}
+
+.directory-palette .dir-open-chip {
+  border-color: #bbf7d0;
+  background-color: var(--directory-green-soft);
+  color: var(--directory-green);
+}
+
+.directory-palette .dir-open-status {
+  color: var(--directory-green);
+}
+
+.directory-palette .dir-open-dot {
+  background-color: var(--directory-green);
+}
+
+.directory-palette .dir-neutral-pill {
+  border: 1px solid var(--directory-border);
+  background-color: var(--directory-neutral);
+  color: var(--directory-navy);
+}
+
+.directory-palette .dir-search-control:focus-within {
+  border-color: var(--directory-navy);
+  box-shadow: 0 0 0 2px rgb(23 50 77 / 18%);
+}
+
+.directory-palette .dir-filter-count {
+  color: var(--directory-navy);
+}
+
+.directory-palette .dir-filter-input:focus {
+  border-color: var(--directory-navy);
+  box-shadow: 0 0 0 2px rgb(23 50 77 / 18%);
+  outline: none;
+}
+
+.directory-palette .dir-focusable:focus-visible {
+  outline: 2px solid var(--directory-navy);
+  outline-offset: 2px;
+}
+
 @keyframes slideDown {
   from {
     opacity: 0;

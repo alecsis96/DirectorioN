@@ -36,7 +36,7 @@ export default function CampaignHeroBanner({ campaign, onOpenBusiness, className
   const ctaBaseClass =
     'inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-semibold transition sm:w-auto';
   const ctaPrimaryClass =
-    'border border-[#0a5c35] bg-[#0f7a47] text-white shadow-[0_14px_30px_rgba(15,122,71,0.32)] hover:bg-[#0b6238]';
+    `border border-[#0a5c35] bg-[#0f7a47] text-white shadow-[0_14px_30px_rgba(15,122,71,0.32)] hover:bg-[#0b6238] ${whatsappHref ? 'dir-whatsapp-action' : 'dir-primary-action'}`;
 
   const handleBusinessOpen = () => {
     if (!business) return;

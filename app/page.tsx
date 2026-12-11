@@ -42,11 +42,11 @@ export default async function Home() {
   });
 
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-900">
+    <main className="directory-palette min-h-screen bg-slate-50 text-slate-900">
       <section className="border-b border-slate-200 bg-white px-4 pb-8 pt-6 sm:pb-12 sm:pt-10">
         <div className="mx-auto max-w-5xl">
-          <p className="text-sm font-semibold text-[#17324D]">Directorio local de Yajalón</p>
-          <h1 className="mt-2 text-3xl font-bold leading-tight tracking-tight text-[#102A43] sm:text-4xl">
+          <p className="dir-brand-text text-sm font-semibold">Directorio local de Yajalón</p>
+          <h1 className="dir-brand-text mt-2 text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
             ¿Qué buscas en Yajalón?
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">
@@ -68,8 +68,8 @@ export default async function Home() {
       <section aria-labelledby="owners-heading" className="px-4 pb-10 pt-4 sm:pb-14">
         <div className="mx-auto flex max-w-6xl flex-col gap-5 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between sm:p-7">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-[#9A3412]">Para negocios</p>
-            <h2 id="owners-heading" className="mt-1 text-xl font-bold text-[#102A43] sm:text-2xl">
+            <p className="dir-brand-text text-xs font-semibold uppercase tracking-wide">Para negocios</p>
+            <h2 id="owners-heading" className="dir-brand-text mt-1 text-xl font-bold sm:text-2xl">
               Registra tu negocio gratis
             </h2>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
@@ -78,7 +78,7 @@ export default async function Home() {
           </div>
           <Link
             href="/registro-negocio?mode=new"
-            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#9A3412] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#7C2D12] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#102A43]"
+            className="dir-secondary-action dir-focusable inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg px-5 py-3 text-sm font-semibold transition"
           >
             Solicitar registro <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
@@ -87,8 +87,8 @@ export default async function Home() {
 
       <footer className="border-t border-slate-200 bg-white px-4 py-7">
         <nav aria-label="Enlaces del directorio" className="mx-auto flex max-w-6xl flex-wrap gap-x-6 gap-y-3 text-sm text-slate-600">
-          <Link href="/negocios" className="hover:text-[#9A3412] focus-visible:underline">Explorar negocios</Link>
-          <Link href="/ayuda" className="hover:text-[#9A3412] focus-visible:underline">Ayuda</Link>
+          <Link href="/negocios" className="dir-brand-link hover:underline focus-visible:underline">Explorar negocios</Link>
+          <Link href="/ayuda" className="dir-brand-link hover:underline focus-visible:underline">Ayuda</Link>
         </nav>
       </footer>
     </main>

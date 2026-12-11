@@ -153,6 +153,7 @@ function NavigationContent() {
   // Determinar si mostrar el buscador basado en la ruta
   // Home uses its inline search panel; the directory uses the global search.
   const showSearch = pathname === '/negocios';
+  const isDirectoryPaletteRoute = pathname === '/' || pathname === '/negocios';
 
   // Detectar scroll para ocultar/mostrar navegación
   useEffect(() => {
@@ -290,7 +291,7 @@ function NavigationContent() {
   ].filter(Boolean).length;
 
   return (
-    <>
+    <div className={isDirectoryPaletteRoute ? 'directory-palette' : undefined}>
       <nav className={`sticky top-0 z-50 bg-white border-b border-gray-200 shadow-sm transition-transform duration-300 ${isVisible ? 'translate-y-0' : '-translate-y-full'}`}>
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex h-16 items-center justify-between gap-2">
@@ -307,7 +308,7 @@ function NavigationContent() {
               />
             </div>
             <div className="hidden sm:block">
-              <div className="text-lg font-bold leading-tight text-orange-500">
+              <div className={`text-lg font-bold leading-tight ${isDirectoryPaletteRoute ? 'dir-brand-text' : 'text-orange-500'}`}>
                 YajaGon
               </div>
               <div className="text-sm text-gray-500">
@@ -320,7 +321,7 @@ function NavigationContent() {
           {showSearch && (
             <div className="hidden md:flex flex-1 max-w-2xl mx-4 relative">
               <form onSubmit={handleSearchSubmit} className="w-full">
-                <div className="relative flex items-center gap-2 rounded-full border border-gray-300 bg-white px-4 py-2 shadow-sm hover:shadow-md transition-shadow w-full">
+                <div className={`relative flex items-center gap-2 rounded-full border border-gray-300 bg-white px-4 py-2 shadow-sm hover:shadow-md transition-shadow w-full ${isDirectoryPaletteRoute ? 'dir-search-control' : ''}`}>
                   <BsSearch className="text-gray-400 flex-shrink-0" />
                   <input
                     type="text"
@@ -411,7 +412,7 @@ function NavigationContent() {
               <BsFilter />
               <span className="hidden lg:inline">Filtros</span>
               {activeFiltersCount > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-orange-500 text-xs font-bold text-white shadow-lg">
+                <span className={`absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full text-xs font-bold shadow-lg ${isDirectoryPaletteRoute ? 'dir-nav-current' : 'bg-orange-500 text-white'}`}>
                   {activeFiltersCount}
                 </span>
               )}
@@ -424,8 +425,8 @@ function NavigationContent() {
               href="/"
               className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
                 pathname === '/'
-                  ? 'bg-orange-500 text-white'
-                  : 'text-gray-600 hover:bg-gray-100 hover:text-orange-500'
+                ? (isDirectoryPaletteRoute ? 'dir-nav-current' : 'bg-orange-500 text-white')
+                  : (isDirectoryPaletteRoute ? 'dir-brand-link' : 'text-gray-600 hover:bg-gray-100 hover:text-orange-500')
               }`}
             >
               <BsHouseDoor className="inline mr-2" />
@@ -435,8 +436,8 @@ function NavigationContent() {
               href="/negocios"
               className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
                 pathname === '/negocios'
-                  ? 'bg-orange-500 text-white'
-                  : 'text-gray-600 hover:bg-gray-100 hover:text-orange-500'
+                ? (isDirectoryPaletteRoute ? 'dir-nav-current' : 'bg-orange-500 text-white')
+                  : (isDirectoryPaletteRoute ? 'dir-brand-link' : 'text-gray-600 hover:bg-gray-100 hover:text-orange-500')
               }`}
             >
               <BsShop className="inline mr-2" />
@@ -446,8 +447,8 @@ function NavigationContent() {
               href="/favoritos"
               className={`hidden md:flex items-center px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
                 pathname === '/favoritos'
-                  ? 'bg-orange-500 text-white'
-                  : 'text-gray-600 hover:bg-gray-100 hover:text-orange-500'
+                ? (isDirectoryPaletteRoute ? 'dir-nav-current' : 'bg-orange-500 text-white')
+                  : (isDirectoryPaletteRoute ? 'dir-brand-link' : 'text-gray-600 hover:bg-gray-100 hover:text-orange-500')
               }`}
             >
               <BsHeart className="inline mr-2" />
@@ -457,7 +458,7 @@ function NavigationContent() {
             {/* CTA Registrar Negocio - Solo Desktop */}
             <Link
               href="/registro-negocio"
-              className="hidden md:flex items-center gap-2 rounded-full border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 transition-all hover:border-orange-500 hover:text-orange-500"
+              className={`hidden md:flex items-center gap-2 rounded-full border border-gray-300 bg-white px-4 py-2 text-sm font-semibold transition-all ${isDirectoryPaletteRoute ? 'dir-secondary-control' : 'text-gray-700 hover:border-orange-500 hover:text-orange-500'}`}
             >
               <BsShop className="w-4 h-4" />
               Registrar Negocio
@@ -469,7 +470,7 @@ function NavigationContent() {
             ) : (
               <button
                 onClick={handleSignIn}
-                className="ml-2 flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600 hover:shadow-md"
+                className={`ml-2 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold shadow-sm transition hover:shadow-md ${isDirectoryPaletteRoute ? 'dir-secondary-action' : 'bg-orange-500 text-white hover:bg-orange-600'}`}
               >
                 <LogIn className="w-4 h-4" />
                 <span className="hidden sm:inline">Iniciar Sesión</span>
@@ -483,7 +484,7 @@ function NavigationContent() {
             <div className="flex md:hidden items-center gap-2 flex-1">
               <div className="relative flex-1 min-w-0" ref={searchRef}>
                 <form onSubmit={handleSearchSubmit}>
-                  <div className="relative flex items-center gap-2 rounded-full border border-gray-300 bg-white px-3 py-2 shadow-sm">
+                  <div className={`relative flex items-center gap-2 rounded-full border border-gray-300 bg-white px-3 py-2 shadow-sm ${isDirectoryPaletteRoute ? 'dir-search-control' : ''}`}>
                     <BsSearch className="text-gray-400 flex-shrink-0 text-sm" />
                     <input
                       type="text"
@@ -566,14 +567,14 @@ function NavigationContent() {
                   onClick={() => setShowFiltersModal(true)}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap border flex-shrink-0 transition-all ${
                     activeFiltersCount > 0
-                      ? 'border-orange-500 bg-orange-500 text-white'
-                      : 'border-gray-300 bg-white text-gray-700 hover:border-orange-500 hover:text-orange-500'
+                      ? 'dir-filter-active'
+                      : 'dir-secondary-control'
                   }`}
                 >
                   <BsFilter className="text-sm" />
                   Filtros
                   {activeFiltersCount > 0 && (
-                    <span className="rounded-full bg-white px-1.5 py-0.5 text-[10px] font-bold text-orange-500">
+                  <span className={`dir-filter-count rounded-full bg-white px-1.5 py-0.5 text-[10px] font-bold ${isDirectoryPaletteRoute ? '' : 'text-orange-500'}`}>
                       {activeFiltersCount}
                     </span>
                   )}
@@ -596,8 +597,8 @@ function NavigationContent() {
                   }}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 transition-all ${
                     params?.get('quickFilter') === 'open'
-                      ? 'border-orange-500 bg-orange-500 text-white shadow-md ring-2 ring-orange-200'
-                      : 'border border-gray-300 bg-white text-gray-700 hover:border-orange-500 hover:text-orange-500'
+                      ? 'dir-open-active'
+                      : 'dir-secondary-control'
                   }`}
                 >
                   {params?.get('quickFilter') === 'open' && <span className="text-white font-bold">✓</span>}
@@ -621,8 +622,8 @@ function NavigationContent() {
                   }}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 transition-all ${
                     params?.get('quickFilter') === 'topRated'
-                      ? 'border-orange-500 bg-orange-500 text-white shadow-md ring-2 ring-orange-200'
-                      : 'border border-gray-300 bg-white text-gray-700 hover:border-orange-500 hover:text-orange-500'
+                      ? 'dir-filter-active'
+                      : 'dir-secondary-control'
                   }`}
                 >
                   {params?.get('quickFilter') === 'topRated' && <span className="text-white font-bold">✓</span>}
@@ -646,8 +647,8 @@ function NavigationContent() {
                   }}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 transition-all ${
                     params?.get('quickFilter') === 'delivery'
-                      ? 'border-orange-500 bg-orange-500 text-white shadow-md ring-2 ring-orange-200'
-                      : 'border border-gray-300 bg-white text-gray-700 hover:border-orange-500 hover:text-orange-500'
+                      ? 'dir-filter-active'
+                      : 'dir-secondary-control'
                   }`}
                 >
                   {params?.get('quickFilter') === 'delivery' && <span className="text-white font-bold">✓</span>}
@@ -671,8 +672,8 @@ function NavigationContent() {
                   }}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 transition-all ${
                     params?.get('quickFilter') === 'new'
-                      ? 'border-orange-500 bg-orange-500 text-white shadow-md ring-2 ring-orange-200'
-                      : 'border border-gray-300 bg-white text-gray-700 hover:border-orange-500 hover:text-orange-500'
+                      ? 'dir-filter-active'
+                      : 'dir-secondary-control'
                   }`}
                 >
                   {params?.get('quickFilter') === 'new' && <span className="text-white font-bold">✓</span>}
@@ -707,8 +708,8 @@ function NavigationContent() {
             href="/"
             className={`flex flex-col items-center gap-1 py-2 px-2 rounded-lg text-xs font-medium transition-colors ${
               pathname === '/'
-                ? 'bg-orange-500 text-white'
-                : 'text-gray-600 hover:bg-gray-100 hover:text-orange-500'
+                ? (isDirectoryPaletteRoute ? 'dir-nav-current' : 'bg-orange-500 text-white')
+                : (isDirectoryPaletteRoute ? 'dir-brand-link' : 'text-gray-600 hover:bg-gray-100 hover:text-orange-500')
             }`}
           >
             <BsHouseDoor className="text-xl" />
@@ -718,8 +719,8 @@ function NavigationContent() {
             href="/negocios"
             className={`flex flex-col items-center gap-1 py-2 px-2 rounded-lg text-xs font-medium transition-colors ${
               pathname === '/negocios'
-                ? 'bg-orange-500 text-white'
-                : 'text-gray-600 hover:bg-gray-100 hover:text-orange-500'
+                ? (isDirectoryPaletteRoute ? 'dir-nav-current' : 'bg-orange-500 text-white')
+                : (isDirectoryPaletteRoute ? 'dir-brand-link' : 'text-gray-600 hover:bg-gray-100 hover:text-orange-500')
             }`}
           >
             <BsShop className="text-xl" />
@@ -729,8 +730,8 @@ function NavigationContent() {
             href="/favoritos"
             className={`flex flex-col items-center gap-1 py-2 px-2 rounded-lg text-xs font-medium transition-colors ${
               pathname === '/favoritos'
-                ? 'bg-orange-500 text-white'
-                : 'text-gray-600 hover:bg-gray-100 hover:text-orange-500'
+                ? (isDirectoryPaletteRoute ? 'dir-nav-current' : 'bg-orange-500 text-white')
+                : (isDirectoryPaletteRoute ? 'dir-brand-link' : 'text-gray-600 hover:bg-gray-100 hover:text-orange-500')
             }`}
           >
             <BsHeart className="text-xl" />
@@ -743,8 +744,8 @@ function NavigationContent() {
               onClick={() => setShowProfileModal(true)}
               className={`flex flex-col items-center gap-1 py-2 px-2 rounded-lg text-xs font-medium transition-colors ${
                 showProfileModal
-                  ? 'bg-orange-500 text-white'
-                  : 'text-gray-600 hover:bg-gray-100 hover:text-orange-500'
+                  ? (isDirectoryPaletteRoute ? 'dir-nav-current' : 'bg-orange-500 text-white')
+                  : (isDirectoryPaletteRoute ? 'dir-brand-link' : 'text-gray-600 hover:bg-gray-100 hover:text-orange-500')
               }`}
             >
               <BsPerson className="text-xl" />
@@ -753,7 +754,7 @@ function NavigationContent() {
           ) : (
             <button
               onClick={handleSignIn}
-              className="flex flex-col items-center gap-1 py-2 px-2 rounded-lg text-xs font-medium text-gray-600 hover:bg-gray-100 transition-colors"
+              className={`flex flex-col items-center gap-1 py-2 px-2 rounded-lg text-xs font-medium transition-colors ${isDirectoryPaletteRoute ? 'dir-brand-link' : 'text-gray-600 hover:bg-gray-100'}`}
             >
               <BsPerson className="text-xl" />
               <span>Entrar</span>
@@ -974,7 +975,7 @@ function NavigationContent() {
                     nextParams.delete('p');
                     router.push(`${pathname}?${nextParams.toString()}`);
                   }}
-                  className="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
+                  className="dir-filter-input w-full rounded-lg border border-gray-300 px-4 py-2 text-sm"
                 >
                   <option value="">Todas las categorías</option>
                   {categories.map((cat) => (
@@ -1001,7 +1002,7 @@ function NavigationContent() {
                     nextParams.delete('p');
                     router.push(`${pathname}?${nextParams.toString()}`);
                   }}
-                  className="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
+                  className="dir-filter-input w-full rounded-lg border border-gray-300 px-4 py-2 text-sm"
                 >
                   <option value="">Todas las colonias</option>
                   {colonias.map((col) => (
@@ -1028,7 +1029,7 @@ function NavigationContent() {
                     nextParams.delete('p');
                     router.push(`${pathname}?${nextParams.toString()}`);
                   }}
-                  className="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
+                  className="dir-filter-input w-full rounded-lg border border-gray-300 px-4 py-2 text-sm"
                 >
                   <option value="destacado">Destacados</option>
                   <option value="rating">Mejor valorados</option>
@@ -1044,14 +1045,14 @@ function NavigationContent() {
                     router.push(pathname || '/');
                     setShowFiltersModal(false);
                   }}
-                  className="flex-1 px-4 py-2 rounded-lg border border-gray-300 text-gray-700 font-semibold hover:bg-gray-50 transition"
+                  className="dir-secondary-control flex-1 rounded-lg border px-4 py-2 font-semibold transition"
                 >
                   Limpiar
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowFiltersModal(false)}
-                  className="flex-1 rounded-lg bg-orange-500 px-4 py-2 font-semibold text-white transition hover:bg-orange-600"
+                  className="dir-filter-active flex-1 rounded-lg px-4 py-2 font-semibold transition"
                 >
                   Aplicar
                 </button>
@@ -1069,7 +1070,7 @@ function NavigationContent() {
           setShowLoginModal(false);
         }}
       />
-    </>
+    </div>
   );
 }
 
