@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
 import { getAdminFirestore } from '../../../../lib/server/firebaseAdmin';
 import { appRateLimit } from '../../../../lib/appRateLimit';
 import {
@@ -27,6 +28,13 @@ const serializeDate = (value: any) => {
   if (value instanceof Date) return value.toISOString();
   if (typeof value === 'string') return value;
   return null;
+};
+
+const serializeInformationRequest = (value: unknown) => {
+  if (!value || typeof value !== 'object') return null;
+  const request = value as Record<string, unknown>;
+  if (request.status !== 'pending' || typeof request.message !== 'string') return null;
+  return { status: 'pending', message: request.message };
 };
 
 export async function GET(
@@ -101,6 +109,10 @@ export async function GET(
         id: doc.id,
         businessName: data.businessName || data.name || 'Negocio sin nombre',
         status: data.status || 'pending',
+        businessStatus: data.businessStatus,
+        applicationStatus: data.applicationStatus,
+        informationRequest: serializeInformationRequest(data.informationRequest),
+        rejectionReason: typeof data.rejectionReason === 'string' ? data.rejectionReason : undefined,
         createdAt: serializeDate(data.createdAt),
         type: 'application' as const,
       };
@@ -112,6 +124,11 @@ export async function GET(
         id: doc.id,
         businessName: data.businessName || data.name || 'Negocio sin nombre',
         status: data.status || 'draft',
+        businessStatus: data.businessStatus || data.status || 'draft',
+        applicationStatus: data.applicationStatus,
+        informationRequest: serializeInformationRequest(data.informationRequest),
+        rejectionReason: typeof data.rejectionReason === 'string' ? data.rejectionReason : undefined,
+        isPublishReady: data.isPublishReady === true,
         createdAt: serializeDate(data.createdAt),
         type: 'business' as const,
       };
