@@ -1,113 +1,92 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import Image from 'next/image';
-import ParaNegociosPricingClient from '@/components/ParaNegociosPricingClient';
+import styles from './page.module.css';
 
-type Benefit = {
-  icon: string;
-  title: string;
-  copy: string;
-};
-
-const BENEFITS: Benefit[] = [
-  { icon: '01', title: 'Mas clientes', copy: 'Visibilidad inmediata ante personas de Yajalon que buscan lo que vendes.' },
-  { icon: '02', title: 'Reputacion real', copy: 'Mas confianza con fotos, perfil claro y presencia local bien presentada.' },
-  { icon: '03', title: 'Contacto directo', copy: 'Botones de WhatsApp, llamada y Google Maps para que te contacten sin friccion.' },
-  { icon: '04', title: 'Panel de control', copy: 'Edita tu informacion, fotos, horarios y presencia cuando quieras.' },
-  { icon: '05', title: 'Free para empezar', copy: 'Sin tarjeta ni letras chiquitas. Empieza hoy y activa premium cuando lo necesites.' },
-  { icon: '06', title: 'Campanas aparte', copy: 'Promociones temporales para mover pedidos, clics y mensajes sin mezclarlo con tu plan.' },
+const STEPS = [
+  {
+    number: '01',
+    title: 'Envía tu solicitud',
+    description: 'Comparte los datos básicos de tu negocio. Puedes añadir fotos, dirección y horarios al completar la ficha.',
+  },
+  {
+    number: '02',
+    title: 'Revisamos la información',
+    description: 'La solicitud pasa por una revisión antes de avanzar. Puedes consultar su estado en cualquier momento.',
+  },
+  {
+    number: '03',
+    title: 'Completa y publica tu ficha',
+    description: 'Si se aprueba, completa el perfil. La ficha se publica después de su revisión final.',
+  },
 ];
 
 export const metadata: Metadata = {
-  title: 'Activa Free o Premium en YajaGon | Mas visibilidad en Yajalon',
-  description: 'Registra tu negocio en YajaGon, empieza con free y activa premium o campanas cuando quieras mas visibilidad.',
+  title: 'Registra tu negocio gratis en YajaGon | Yajalón',
+  description: 'Solicita una ficha gratuita para tu negocio en el directorio local YajaGon de Yajalón.',
 };
 
 export default function ParaNegociosPage() {
   return (
-    <main className="min-h-screen bg-gradient-to-b from-[#eef2f7] via-[#f4f7fb] to-[#eef2f7] text-gray-900">
-      <section className="relative overflow-hidden bg-gradient-to-br from-emerald-600 via-green-600 to-emerald-700 px-6 py-16 text-white">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_20%,rgba(255,255,255,0.12),transparent_45%),radial-gradient(circle_at_80%_10%,rgba(255,255,255,0.18),transparent_40%)]" />
-        <div className="relative mx-auto flex max-w-6xl flex-col items-center gap-10 text-center md:grid md:grid-cols-2 md:items-center md:text-left">
-          <div className="space-y-5">
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-sm font-semibold backdrop-blur-sm">
-              <span className="text-yellow-200">+</span> +150 negocios ya confian en nosotros
-            </div>
-            <h1 className="text-4xl font-extrabold leading-tight drop-shadow-sm md:text-5xl">
-              Listo para conseguir mas clientes en Yajalon?
-            </h1>
-            <p className="text-lg text-emerald-50 md:text-xl">
-              Publica tu negocio gratis, recibe contactos por WhatsApp y activa premium o campanas cuando quieras mas visibilidad.
-            </p>
-            <div className="flex flex-col items-center gap-3 sm:flex-row sm:justify-start">
-              <Link
-                href="/registro-negocio?mode=new"
-                className="group inline-flex items-center justify-center gap-2 rounded-xl bg-white px-6 py-3 text-lg font-bold text-emerald-700 shadow-2xl transition-all hover:scale-105 hover:shadow-emerald-500/40"
-              >
-                Registrar mi negocio gratis
-                <span className="transition-transform group-hover:translate-x-1">&rarr;</span>
-              </Link>
-              <Link
-                href="#planes"
-                className="inline-flex items-center justify-center gap-2 rounded-xl border-2 border-white/40 bg-white/10 px-6 py-3 text-lg font-semibold backdrop-blur-sm transition-all hover:bg-white/20"
-              >
-                Ver free y premium
-              </Link>
-            </div>
-            <p className="text-sm text-emerald-100">Sin tarjeta - Activacion inmediata - Campanas aparte cuando las necesites</p>
+    <main className={`directory-palette ${styles.page}`}>
+      <section className={styles.hero} aria-labelledby="para-negocios-title">
+        <div className={styles.heroInner}>
+          <p className="dir-brand-text text-sm font-semibold">YajaGon para comercios de Yajalón</p>
+          <h1 id="para-negocios-title" className={`${styles.title} dir-brand-text mt-3 text-3xl font-bold leading-tight sm:text-4xl`}>
+            Registra tu negocio <span className={styles.titleAccent}>gratis en YajaGon</span>
+          </h1>
+          <p className="mt-4 max-w-2xl text-base leading-7 text-slate-700 sm:text-lg">
+            Solicita una ficha pública para que las personas consulten la información de tu negocio y te contacten por WhatsApp si agregas ese medio. El directorio no promete clientes ni ventas.
+          </p>
+
+          <div className="mt-6 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
+            <Link
+              href="/registro-negocio?mode=new"
+              className="dir-primary-action dir-focusable inline-flex min-h-12 w-full max-w-sm items-center justify-center gap-2 rounded-lg px-5 py-3 text-base font-semibold transition-colors sm:w-auto"
+            >
+              Registrar mi negocio gratis <span aria-hidden="true">→</span>
+            </Link>
+            <Link
+              href="/mis-solicitudes"
+              className="dir-brand-link dir-focusable inline-flex min-h-11 items-center rounded-lg px-3 py-2 text-sm font-semibold underline-offset-4 hover:underline"
+            >
+              Consultar mi solicitud
+            </Link>
           </div>
-          <div className="relative mx-auto flex h-full max-w-md justify-center md:justify-end">
-            <div className="absolute -left-10 -top-10 h-40 w-40 rounded-full bg-white/10 blur-3xl" />
-            <div className="relative flex h-56 w-56 items-center justify-center rounded-3xl bg-white/15 backdrop-blur-md shadow-2xl">
-              <Image src="/images/logo.png" alt="YajaGon" fill className="object-contain drop-shadow-2xl" priority />
-            </div>
-          </div>
+
+          <p className="mt-3 text-sm text-slate-600">Crear y mantener una ficha básica en el directorio es gratis. No necesitas tarjeta ni pagar mensualidad.</p>
         </div>
       </section>
 
-      <section className="px-6 py-16">
-        <div className="mx-auto max-w-6xl space-y-8">
-          <div className="text-center">
-            <h2 className="text-3xl font-extrabold text-gray-900 md:text-4xl">Por que entrar a YajaGon</h2>
-            <p className="mt-3 text-lg text-gray-600">Empieza con presencia base y escala a premium o campanas cuando haga sentido.</p>
+      <section className={styles.process} aria-labelledby="process-heading">
+        <div className="mx-auto max-w-5xl">
+          <div className="max-w-xl">
+            <p className="text-sm font-semibold uppercase tracking-wide text-slate-600">Siguiente paso, con claridad</p>
+            <h2 id="process-heading" className="dir-brand-text mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
+              Así funciona la solicitud
+            </h2>
           </div>
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {BENEFITS.map((benefit) => (
-              <div
-                key={benefit.title}
-                className="group relative overflow-hidden rounded-2xl border border-gray-200 bg-white p-6 shadow-sm transition-all hover:-translate-y-1 hover:shadow-xl"
-              >
-                <div className="absolute inset-0 bg-gradient-to-br from-emerald-400 to-cyan-500 opacity-0 transition-opacity group-hover:opacity-5" />
-                <div className="relative space-y-3">
-                  <div className="inline-flex items-center gap-3 rounded-full bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-xs font-bold shadow-inner">{benefit.icon}</span>
-                    Beneficio
-                  </div>
-                  <h3 className="text-xl font-bold text-gray-900">{benefit.title}</h3>
-                  <p className="text-gray-600">{benefit.copy}</p>
-                </div>
-              </div>
+
+          <ol className="mt-6 grid gap-4 md:grid-cols-3">
+            {STEPS.map((step) => (
+              <li key={step.number} className={styles.step}>
+                <span className={styles.stepNumber} aria-hidden="true">{step.number}</span>
+                <h3 className="dir-brand-text mt-4 text-lg font-semibold">{step.title}</h3>
+                <p className="mt-2 text-sm leading-6 text-slate-700">{step.description}</p>
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
       </section>
 
-      <section id="planes" className="px-6 py-16">
-        <ParaNegociosPricingClient />
-      </section>
-
-      <section className="relative overflow-hidden bg-gradient-to-r from-emerald-700 via-emerald-600 to-green-700 px-6 py-16 text-white">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_30%,#ffffff,transparent_35%),radial-gradient(circle_at_80%_0%,#c7f9cc,transparent_25%)] opacity-20" />
-        <div className="relative mx-auto max-w-4xl space-y-4 text-center">
-          <h2 className="text-3xl font-extrabold md:text-4xl">Listo para crecer tu negocio?</h2>
-          <p className="text-lg text-emerald-50 md:text-xl">Activa tu perfil, gana visibilidad local y mueve mensajes por WhatsApp desde hoy.</p>
-          <Link
-            href="/registro-negocio"
-            className="inline-flex items-center gap-2 rounded-xl bg-white px-10 py-4 text-lg font-bold text-emerald-600 shadow-2xl transition-all hover:scale-105"
-          >
-            Registrar mi negocio ahora
-          </Link>
-          <p className="text-sm text-emerald-100">Solo 5 minutos - Free para empezar</p>
+      <section className={styles.faq} aria-labelledby="faq-heading">
+        <div className="mx-auto max-w-5xl">
+          <h2 id="faq-heading" className="dir-brand-text text-xl font-bold">Antes de empezar</h2>
+          <dl className="mt-4 grid gap-5 sm:grid-cols-2">
+            <div>
+              <dt className="font-semibold text-slate-900">¿Necesito tener fotos, dirección y horarios listos?</dt>
+              <dd className="mt-1 text-sm leading-6 text-slate-700">No. Puedes enviar la solicitud con datos básicos y completar esos detalles después de la revisión inicial.</dd>
+            </div>
+          </dl>
         </div>
       </section>
     </main>
