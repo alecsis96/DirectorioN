@@ -5,3 +5,10 @@ export function buildDirectoryViewHref(pathname: string, search: string, mode: '
   const query = params.toString();
   return query ? `${pathname}?${query}` : pathname;
 }
+
+export function normalizeLegacyDirectoryViewHref(pathname: string, search: string): string {
+  const params = new URLSearchParams(search);
+  params.delete('view');
+  const query = params.toString();
+  return query ? `${pathname}?${query}` : pathname;
+}

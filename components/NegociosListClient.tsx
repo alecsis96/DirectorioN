@@ -62,7 +62,7 @@ import {
   type SortMode,
 } from '../lib/negociosFilters';
 import { getBusinessStatusForSchedule } from './BusinessHours';
-import { buildDirectoryViewHref } from '../lib/negociosView';
+import { normalizeLegacyDirectoryViewHref } from '../lib/negociosView';
 import { selectSponsoredRotation } from '../lib/sponsoredRotation';
 import { CATEGORY_GROUPS, resolveCategory, type CategoryGroupId } from '../lib/categoriesCatalog';
 import type { CampaignHero } from '../types/campaign';
@@ -158,7 +158,7 @@ export default function NegociosListClient({
   const [quickFilterDelivery, setQuickFilterDelivery] = useState(() => searchParams?.get('quickFilter') === 'delivery');
   const [selectedBusiness, setSelectedBusiness] = useState<BusinessPreview | Business | null>(null);
   const [showCategoriesModal, setShowCategoriesModal] = useState(false);
-  const [viewMode, setViewMode] = useState<'list' | 'map'>(() => searchParams?.get('view') === 'map' ? 'map' : 'list');
+  const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
   const [compactView] = useState(false); // Se mantiene por compatibilidad hasta retirar la variante compacta
   const [freeBusinessesLimit, setFreeBusinessesLimit] = useState(10);
   const [uiFilters, setUiFilters] = useState<Filters>(() => ({
@@ -173,13 +173,6 @@ export default function NegociosListClient({
   }));
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const pageViewType = pathname === '/' ? 'home' : 'list';
-
-  const changeViewMode = useCallback((nextView: 'list' | 'map') => {
-    setViewMode(nextView);
-    // Native History API is integrated with App Router and keeps a Back entry
-    // while synchronizing useSearchParams; filters remain in the same URL.
-    window.history.pushState(null, '', buildDirectoryViewHref(pathname, window.location.search, nextView));
-  }, [pathname]);
 
   useEffect(() => {
     try {
@@ -242,15 +235,19 @@ export default function NegociosListClient({
     setQuickFilterNew(quickFilter === 'new');
   }, [searchParams]);
 
-  // Sincronizar modo de vista desde URL
+  // El mapa del directorio queda desactivado; normalizar enlaces antiguos a lista
+  // conservando búsqueda y filtros para que sigan siendo compartibles.
   useEffect(() => {
     const viewParam = searchParams?.get('view');
+    setViewMode('list');
     if (viewParam === 'map') {
-      setViewMode('map');
-    } else if (viewParam === 'list') {
-      setViewMode('list');
+      window.history.replaceState(
+        window.history.state,
+        '',
+        normalizeLegacyDirectoryViewHref(pathname, window.location.search),
+      );
     }
-  }, [searchParams]);
+  }, [pathname, searchParams]);
 
   useEffect(() => {
     if (typeof navigator === 'undefined') return undefined;
@@ -628,35 +625,6 @@ export default function NegociosListClient({
           </div>
 
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-center justify-center gap-1 rounded-xl bg-gray-100 p-1 sm:justify-start">
-                  <button
-                    onClick={() => changeViewMode('list')}
-                    className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-all ${
-                      viewMode === 'list'
-                        ? 'dir-nav-current shadow-sm'
-                        : 'dir-brand-link hover:underline'
-                    }`}
-                  >
-                    <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" />
-                    </svg>
-                    Lista
-                  </button>
-                  <button
-                    onClick={() => changeViewMode('map')}
-                    className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-all ${
-                      viewMode === 'map'
-                        ? 'dir-nav-current shadow-sm'
-                        : 'dir-brand-link hover:underline'
-                    }`}
-                  >
-                    <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
-                    </svg>
-                    Mapa
-                  </button>
-                </div>
-
                 <div className="flex flex-wrap gap-2">
                   {hasActiveFilters ? (
                     <button

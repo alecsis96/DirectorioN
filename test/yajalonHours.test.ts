@@ -17,4 +17,29 @@ describe('business hours use Yajalón wall clock', () => {
     expect(resolveCardStatusChip({ id: 'x', name: 'x', category: 'Otro', colonia: '', isOpen: 'si', address: '', hours: 'sin horario legible' })).toBeNull();
     expect(resolveCardStatusChip({ id: 'y', name: 'y', category: 'Otro', colonia: '', isOpen: 'si', address: '' })).toBeNull();
   });
+
+  it('does not trust a legacy open flag when structured hours are empty', () => {
+    expect(resolveCardStatusChip({
+      id: 'legacy-open-without-hours',
+      name: 'Negocio de prueba',
+      category: 'Comida',
+      colonia: '',
+      isOpen: 'si',
+      address: '',
+      horarios: {},
+    })).toBeNull();
+  });
+
+  it('shows open when the current Yajalón weekday schedule is valid', () => {
+    const now = getYajalonNow();
+    const day = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'][now.getDay()];
+    expect(resolveCardStatusChip({
+      id: 'scheduled-open',
+      name: 'Negocio de prueba',
+      category: 'Comida',
+      colonia: '',
+      address: '',
+      horarios: { [day]: { abierto: true, desde: '00:00', hasta: '23:59' } },
+    })).toEqual({ tone: 'open', label: 'Abierto' });
+  });
 });
