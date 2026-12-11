@@ -50,6 +50,16 @@
   color: var(--directory-navy);
 }
 
+.directory-palette .dir-location-control > button {
+  border-color: var(--directory-border);
+  background-color: #fff;
+  color: var(--directory-navy);
+}
+
+.directory-palette .dir-location-control > button:hover {
+  background-color: var(--directory-neutral-hover);
+}
+
 .directory-palette .dir-secondary-action {
   border: 1px solid var(--directory-navy);
   background-color: #fff;

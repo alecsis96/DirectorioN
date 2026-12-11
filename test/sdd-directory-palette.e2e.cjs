@@ -130,6 +130,8 @@ function contrast(first, second) {
     await page.waitForURL(/g=services/);
     assert.equal(await countFixtures(), 1, 'services category still returns its one demo business');
     assert.equal(await page.locator('input[placeholder="Buscar negocios..."]:visible').count(), 1, 'single directory search at 1280px');
+    const locationButton = page.locator('.dir-location-control > button');
+    assert.equal(await locationButton.evaluate((el) => getComputedStyle(el).color), 'rgb(23, 50, 77)', 'directory location control uses navy, reserving green for open and WhatsApp');
     await assertNoHorizontalOverflow();
     await page.screenshot({ path: 'test/artifacts/directory-results-1280.png', fullPage: true });
     assert.deepEqual(pageErrors, [], 'no browser runtime errors');

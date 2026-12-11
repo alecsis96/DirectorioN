@@ -397,7 +397,7 @@ function NavigationContent() {
                 radiusKm={5}
                 variant="compact"
                 label=""
-                className=""
+                className={isDirectoryPaletteRoute ? 'dir-location-control' : ''}
               />
             </div>
           )}
