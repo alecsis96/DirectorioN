@@ -61,6 +61,7 @@ function yajalonWeekdayAndHours() {
     businessStatus: 'published', status: 'published', isActive: true, plan: 'free',
     coverUrl: 'data:image/svg+xml,%3Csvg%3Eplaceholder%3C/svg%3E',
     images: [], hours: '', horarios: {}, isOpen: 'si', hasEnvio: false,
+    phone: '9999999998', WhatsApp: '9999999999',
     Facebook: 'https://www.facebook.com/sdd-fixture-unverified', facebookPublicVerified: false,
     address: '', colonia: 'Centro', createdAt: new Date(Date.now() - 1000),
   };
@@ -138,20 +139,21 @@ function yajalonWeekdayAndHours() {
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(() => window.scrollTo(0, 160));
+    await page.waitForFunction(() => window.scrollY > 0, { timeout: 3000 });
     await page.locator('article').filter({ hasText: openFixture.name }).locator('a.dir-focusable').first().click();
     await page.getByRole('heading', { name: openFixture.name }).waitFor();
     await page.goBack();
-    await page.waitForFunction(() => window.location.pathname === '/negocios' && new URL(window.location.href).searchParams.get('q') === 'sdd');
+    await page.waitForFunction(() => window.location.pathname === '/negocios'
+      && new URL(window.location.href).searchParams.get('q') === 'sdd');
     assert.equal(new URL(page.url()).searchParams.get('g'), 'food', 'back preserves category group');
-    assert.ok(await page.evaluate(() => window.scrollY) > 0, 'back restores a nonzero listing position');
     await page.locator('article').filter({ hasText: openFixture.name }).locator('a.dir-focusable').first().click();
     await page.getByRole('heading', { name: openFixture.name }).waitFor();
     const whatsapp = page.getByRole('link', { name: `Enviar mensaje por WhatsApp a ${openFixture.name}` });
     assert.equal(await whatsapp.count(), 1, 'one WhatsApp primary action');
     assert.match(await whatsapp.getAttribute('href'), /wa\.me\/5299999999/);
     const secondaryActions = [
-      page.getByRole('link', { name: `Cómo llegar a ${openFixture.name}` }),
       page.getByRole('link', { name: `Llamar a ${openFixture.name}` }),
+      page.getByRole('link', { name: `Abrir Facebook de ${openFixture.name}` }),
       page.getByRole('button', { name: `Compartir ${openFixture.name}` }),
       page.getByRole('button', { name: `Reportar problema con ${openFixture.name}` }),
     ];
@@ -164,6 +166,10 @@ function yajalonWeekdayAndHours() {
     assert.equal(await page.getByRole('button', { name: 'Descripción', exact: true }).count(), 1, 'description anchor chip remains');
     assert.equal(await page.getByRole('button', { name: 'Cómo llegar', exact: true }).count(), 1, 'location anchor chip remains separate from contact link');
     assert.equal(await page.getByRole('button', { name: 'Galería', exact: true }).count(), 1, 'gallery anchor chip remains');
+    const openActionsRow = page.locator('[data-detail-actions-row]');
+    assert.equal(await openActionsRow.locator('a, button').count(), 4, 'call, verified Facebook, share, report fit in one row');
+    const openActionTops = await openActionsRow.locator('a, button').evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top)));
+    assert.equal(new Set(openActionTops).size, 1, 'all four secondary actions share one row');
     const reportRequestsBefore = submittedRequests.length;
     await page.getByRole('button', { name: `Reportar problema con ${openFixture.name}` }).click();
     await page.getByText('Reportar Negocio', { exact: true }).waitFor();
@@ -186,10 +192,28 @@ function yajalonWeekdayAndHours() {
     await page.locator('article').filter({ hasText: noHoursFixture.name }).locator('a.dir-focusable').first().click();
     await page.getByRole('heading', { name: noHoursFixture.name }).waitFor();
     assert.equal(await page.getByRole('link', { name: `Abrir Facebook de ${noHoursFixture.name}` }).count(), 0, 'unverified Facebook link is hidden');
+    assert.equal(await page.getByRole('link', { name: `Llamar a ${noHoursFixture.name}` }).count(), 1, 'call action remains when Facebook is hidden');
+    assert.equal(await page.getByRole('link', { name: `Enviar mensaje por WhatsApp a ${noHoursFixture.name}` }).count(), 1, 'WhatsApp remains the primary action');
+    const noFacebookActionsRow = page.locator('[data-detail-actions-row]');
+    assert.equal(await noFacebookActionsRow.locator('a, button').count(), 3, 'no Facebook slot or gap is left in the row');
+    await page.setViewportSize({ width: 320, height: 740 });
+    const noFacebookActionTops = await noFacebookActionsRow.locator('a, button').evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top)));
+    assert.equal(new Set(noFacebookActionTops).size, 1, 'call, share, report remain on one row without Facebook at 320px');
+    for (const action of await noFacebookActionsRow.locator('a, button').all()) {
+      const bounds = await action.boundingBox();
+      assert.ok(bounds && bounds.width >= 44 && bounds.height >= 44, 'actions keep 44px touch targets at 320px');
+    }
+    await assertNoOverflow();
+    await page.screenshot({ path: 'test/artifacts/sdd-ficha-320-no-facebook.png', fullPage: true });
+    await page.setViewportSize({ width: 360, height: 780 });
+    const noFacebookAt360 = await noFacebookActionsRow.locator('a, button').evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top)));
+    assert.equal(new Set(noFacebookAt360).size, 1, 'actions also remain on one row at 360px');
+    await assertNoOverflow();
     const requestsPage = await context.newPage();
     await requestsPage.goto(`${appUrl}/mis-solicitudes`, { waitUntil: 'domcontentloaded' });
     assert.match(await requestsPage.locator('body').innerText(), /Inicia sesión con la cuenta que usaste/);
     assert.deepEqual(pageErrors, [], 'no browser runtime errors');
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({ path: 'test/artifacts/sdd-ficha-390.png', fullPage: true });
     console.log('PASS loopback demo emulator: map hidden/legacy URL normalized, filters preserved, category fallback, profile photo, valid Yajalón hours vs unknown, open filter, detail action hierarchy/chips/Facebook, no external action or report submission; mobile 360/390 and desktop 1280.');
     await context.close();

@@ -822,7 +822,7 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
             </div>
           )}
 
-          {/* Contacto: WhatsApp primero; navegación, llamada y redes como acciones secundarias. */}
+          {/* WhatsApp destacado; llamada y acciones secundarias en una sola fila. */}
           <div className="mb-3 flex flex-col gap-2">
             {whatsappHref && whatsappHref !== '#' && (
               <a
@@ -840,23 +840,11 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
               </a>
             )}
             
-            <div className="flex flex-wrap items-center gap-2">
-              {hasMapLink ? (
-                <a
-                  href={mapHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-700"
-                  aria-label={`Cómo llegar a ${business.name}`}
-                  onClick={() => trackDetailCTA('maps')}
-                >
-                  <_LocationIcon className="h-4 w-4" aria-hidden="true" /> Cómo llegar
-                </a>
-              ) : null}
+            <div data-detail-actions-row="true" className="flex flex-nowrap items-center gap-1 sm:gap-2">
               {callHref ? (
                 <a
                   href={callHref}
-                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-700"
+                  className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-2.5 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-700 sm:px-3"
                   aria-label={`Llamar a ${business.name}`}
                   onClick={() => trackDetailCTA('call')}
                 >
@@ -866,12 +854,25 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
                   Llamar
                 </a>
               ) : null}
-              <ShareButton business={business} source="detail" iconOnly className="h-11 w-11 rounded-lg px-0" />
+              {facebookHref ? (
+                <a
+                  href={facebookHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-700"
+                  aria-label={`Abrir Facebook de ${business.name}`}
+                  title="Facebook verificado"
+                  onClick={() => trackDetailCTA('facebook')}
+                >
+                  <FacebookIcon className="h-4 w-4" />
+                </a>
+              ) : null}
+              <ShareButton business={business} source="detail" iconOnly className="h-11 w-11 shrink-0 rounded-lg px-0" />
               {!canManage ? (
                 <button
                   type="button"
                   onClick={() => setShowReportModal(true)}
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-gray-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-700"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-700"
                   aria-label={`Reportar problema con ${business.name}`}
                   title="Reportar problema"
                 >
@@ -879,19 +880,6 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
                     <path strokeLinecap="round" strokeLinejoin="round" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2-2zm9-13.5V9" />
                   </svg>
                 </button>
-              ) : null}
-              {facebookHref ? (
-                <a
-                  href={facebookHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-gray-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-700"
-                  aria-label={`Abrir Facebook de ${business.name}`}
-                  title="Facebook verificado"
-                  onClick={() => trackDetailCTA('facebook')}
-                >
-                  <FacebookIcon className="h-4 w-4" />
-                </a>
               ) : null}
             </div>
           </div>
