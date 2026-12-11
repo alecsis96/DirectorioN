@@ -4,8 +4,8 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { BsHeart, BsHouseDoor, BsShop, BsPerson, BsFilter, BsSearch } from 'react-icons/bs';
-import { FormEvent, useState, useEffect, Suspense, useRef } from 'react';
-import { useFavorites } from '../context/FavoritesContext';
+import { useState, useEffect, Suspense, useRef } from 'react';
+import type { FormEvent } from 'react';
 import GeolocationButton from './GeolocationButton';
 import { useSearchSuggestions } from '../hooks/useSearchSuggestions';
 import { useDebounce } from '../hooks/useDebounce';
@@ -131,7 +131,6 @@ function NavigationContent() {
   const pathname = usePathname();
   const router = useRouter();
   const params = useSearchParams();
-  const { favorites } = useFavorites();
   const { user, isAdmin, serverSessionActive = true } = useAuth();
   const sessionUser = serverSessionActive ? user : null;
   const [searchTerm, setSearchTerm] = useState('');
@@ -143,7 +142,7 @@ function NavigationContent() {
   const [showSuggestions, setShowSuggestions] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
   const isUserTypingRef = useRef(false);
-  const { suggestions, isLoading: loadingSuggestions } = useSearchSuggestions(searchTerm, categories);
+  const { suggestions } = useSearchSuggestions(searchTerm, categories);
   const debouncedSearchTerm = useDebounce(searchTerm, 500);
   
   // Estado para controlar visibilidad del nav en scroll
@@ -1025,7 +1024,6 @@ function NavigationContent() {
     </div>
   );
 }
-
 export default function Navigation() {
   return (
     <Suspense fallback={
@@ -1051,4 +1049,3 @@ export default function Navigation() {
     </Suspense>
   );
 }
-

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { dirname } = require('node:path');
 
-const baseUrl = 'http://127.0.0.1:3105';
+const baseUrl = process.env.TEST_BASE_URL || 'http://127.0.0.1:3105';
 const fixtures = ['Pollería smoke de prueba', 'Pollería de prueba', 'Servicio de prueba sin contacto'];
 
 function luminance(color) {

@@ -31,7 +31,6 @@
 import type { ChangeEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { signOut } from 'firebase/auth';
 import dynamic from 'next/dynamic';
 
 // Swiper para carrusel de PREMIUMs
@@ -49,8 +48,6 @@ import PremiumBusinessCard from './PremiumBusinessCard';
 // REMOVED: FreeBusinessCardCompact - Ya no se usa, unificamos a BusinessCard para todos los planes
 // import FreeBusinessCardCompact from './FreeBusinessCardCompact';
 import BusinessesMapView from './BusinessesMapView';
-import { auth, signInWithGoogle } from '../firebaseConfig';
-import { useCurrentUser } from '../hooks/useAuth';
 import { trackPageView } from '../lib/telemetry';
 import { sliceBusinesses } from '../lib/pagination';
 import type { Business, BusinessPreview } from '../types/business';
@@ -65,7 +62,6 @@ import {
   type SortMode,
 } from '../lib/negociosFilters';
 import { getBusinessStatus } from './BusinessHours';
-import { useFavorites } from '../context/FavoritesContext';
 import { selectSponsoredRotation } from '../lib/sponsoredRotation';
 import { CATEGORY_GROUPS, resolveCategory, type CategoryGroupId } from '../lib/categoriesCatalog';
 import type { CampaignHero } from '../types/campaign';
@@ -145,15 +141,13 @@ export default function NegociosListClient({
   heroCampaign,
   offersCampaigns = [],
   initialFilters = FALLBACK_FILTERS,
-  initialError = null,
+  initialError: _initialError = null,
   geoQuery = null,
 }: NegociosListClientProps) {
   const pathname = usePathname() || '/negocios';
   const searchParams = useSearchParams();
   const geoQueryRef = useRef(geoQuery);
   const lastUrlQueryRef = useRef(initialFilters.query || '');
-  const user = useCurrentUser();
-  const { favorites, addFavorite, removeFavorite } = useFavorites();
   const [prefersDataSaver, setPrefersDataSaver] = useState(false);
   const [isFetching, setIsFetching] = useState(false);
   const [quickFilterOpen, setQuickFilterOpen] = useState(() => searchParams?.get('quickFilter') === 'open');
@@ -262,7 +256,7 @@ export default function NegociosListClient({
     (next: Filters) => {
       if (typeof window === 'undefined') return;
       const params = new URLSearchParams(window.location.search);
-      params.delete('c'); params.delete('g'); params.delete('co'); params.delete('o'); params.delete('p'); params.delete('q');
+      params.delete('c'); params.delete('g'); params.delete('co'); params.delete('o'); params.delete('p'); params.delete('q'); params.delete('quickFilter');
       const categoryParam = next.categoryId || next.category;
       if (categoryParam) params.set('c', categoryParam);
       if (next.categoryGroupId) params.set('g', next.categoryGroupId);
@@ -335,32 +329,6 @@ export default function NegociosListClient({
     },
     [updateFilters],
   );
-
-  const handleColoniaChange = useCallback(
-    (event: ChangeEvent<HTMLSelectElement>) => {
-      updateFilters({ colonia: event.target.value }, { resetPage: true });
-    },
-    [updateFilters],
-  );
-
-  const handleOrderChange = useCallback(
-    (event: ChangeEvent<HTMLSelectElement>) => {
-      updateFilters({ order: event.target.value as SortMode }, { resetPage: true });
-    },
-    [updateFilters],
-  );
-
-  const handleSignIn = useCallback(() => {
-    signInWithGoogle().catch((error) => {
-      console.error('sign-in', error);
-    });
-  }, []);
-
-  const handleSignOut = useCallback(() => {
-    signOut(auth).catch((error) => {
-      console.error('sign-out', error);
-    });
-  }, []);
 
   const paginated = useMemo(() => {
     const normalizedColonia = uiFilters.colonia;
@@ -526,13 +494,6 @@ export default function NegociosListClient({
     window.location.href = qs ? `${pathname}?${qs}` : pathname;
   }, [pathname]);
 
-  const toggleQuickFilter = useCallback((filter: 'open' | 'topRated' | 'delivery' | 'new') => {
-    setQuickFilterOpen((prev) => (filter === 'open' ? !prev : prev));
-    setQuickFilterTopRated((prev) => (filter === 'topRated' ? !prev : prev));
-    setQuickFilterDelivery((prev) => (filter === 'delivery' ? !prev : prev));
-    setQuickFilterNew((prev) => (filter === 'new' ? !prev : prev));
-  }, []);
-
   const clearQuickFilters = useCallback(() => {
     setQuickFilterOpen(false);
     setQuickFilterTopRated(false);
@@ -568,25 +529,6 @@ export default function NegociosListClient({
     quickFilterTopRated ||
     quickFilterDelivery ||
     quickFilterNew;
-  const activeFilterCount = [
-    Boolean(uiFilters.category),
-    Boolean(uiFilters.categoryGroupId),
-    Boolean(uiFilters.colonia),
-    Boolean(uiFilters.query),
-    uiFilters.order !== DEFAULT_ORDER,
-    quickFilterOpen,
-    quickFilterTopRated,
-    quickFilterDelivery,
-    quickFilterNew,
-  ].filter(Boolean).length;
-  const quickFilterButtonClass = (active: boolean) =>
-    `inline-flex items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold transition sm:text-sm ${
-      active
-        ? 'bg-emerald-600 text-white shadow-sm'
-        : 'border border-gray-200 bg-white text-gray-700 hover:border-emerald-300 hover:text-emerald-700'
-    }`;
-  const utilityControlClass =
-    'h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm font-semibold text-gray-700 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 sm:w-auto sm:min-w-[148px]';
   const activeFilterChipClass =
     'inline-flex items-center gap-2 rounded-full bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-800';
 
@@ -715,7 +657,7 @@ export default function NegociosListClient({
                       onClick={() => updateFilters({ query: '' }, { resetPage: true })}
                       className={activeFilterChipClass}
                     >
-                      "{uiFilters.query}"
+                      &quot;{uiFilters.query}&quot;
                       <span aria-hidden>x</span>
                     </button>
                   ) : null}
