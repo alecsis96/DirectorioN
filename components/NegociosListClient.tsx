@@ -510,18 +510,6 @@ export default function NegociosListClient({
     return CATEGORY_GROUPS.find((group) => group.id === uiFilters.categoryGroupId)?.name || '';
   }, [uiFilters.categoryGroupId]);
 
-  const headingDescription = useMemo(() => {
-    const segments: string[] = [];
-    if (uiFilters.query) segments.push(`"${uiFilters.query}"`);
-    if (uiFilters.category) segments.push(uiFilters.category);
-    else if (uiFilters.categoryGroupId && selectedCategoryGroupLabel) segments.push(selectedCategoryGroupLabel);
-    if (uiFilters.colonia) segments.push(`en ${selectedColoniaLabel}`);
-    if (!segments.length) {
-      return 'Explora negocios, promociones y contactos rapidos por WhatsApp.';
-    }
-    return `Resultados para ${segments.join(' ')}.`;
-  }, [uiFilters.category, uiFilters.categoryGroupId, uiFilters.colonia, uiFilters.query, selectedCategoryGroupLabel, selectedColoniaLabel]);
-
   const activeGeo = geoQueryRef.current;
   const radiusValue = activeGeo?.radius ? Number.parseFloat(activeGeo.radius) : undefined;
   const radiusKm = Number.isFinite(radiusValue) && radiusValue! > 0 ? Number(radiusValue) : 5;
@@ -644,19 +632,14 @@ export default function NegociosListClient({
           </nav>
         )}
 
-        <header className="mb-5">
-          {/* H1 semÃ¡ntico fijo para SEO */}
-          <div className="rounded-[24px] border border-gray-200 bg-white px-4 py-4 shadow-sm md:px-6 md:py-5">
-            <div className="flex flex-col gap-4">
-              <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <header className="mb-3">
+          <div className="rounded-xl border border-gray-200 bg-white px-3 py-2 shadow-sm sm:px-4 sm:py-3">
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
                 <div>
-                  <p className="dir-brand-text text-[11px] font-semibold uppercase tracking-[0.2em]">Explora Yajalon</p>
-                  <h1 className="dir-brand-text mt-1.5 text-2xl font-bold tracking-tight md:text-4xl">
-                    Negocios y promociones en Yajalon
+                  <h1 className="dir-brand-text text-lg font-bold tracking-tight sm:text-2xl">
+                    Negocios en Yajalón
                   </h1>
-                  <p className="mt-1.5 max-w-2xl text-sm leading-6 text-gray-600 md:text-base">
-                    {headingDescription}
-                  </p>
                 </div>
 
                 <div className="flex flex-wrap gap-2">
@@ -673,7 +656,7 @@ export default function NegociosListClient({
                     </button>
                   ) : null}
                 </div>
-              </div>                
+              </div>
 
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div className="hidden items-center justify-center gap-1 rounded-xl bg-gray-100 p-1 sm:flex sm:justify-start">
@@ -776,7 +759,7 @@ export default function NegociosListClient({
                       onClick={() => updateFilters({ order: DEFAULT_ORDER }, { resetPage: true })}
                       className="dir-filter-active inline-flex items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold transition"
                     >
-                      {uiFilters.order === 'rating' ? 'Mejor calificados' : 'A-Z'}
+                      {uiFilters.order === 'rating' ? 'Mejor valorados' : uiFilters.order === 'recent' ? 'Nuevos' : 'A-Z'}
                       <span aria-hidden>x</span>
                     </button>
                   ) : null}
@@ -786,7 +769,7 @@ export default function NegociosListClient({
                       onClick={() => setQuickFilterOpen(false)}
                       className="dir-open-chip inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition"
                     >
-                      Abiertos ahora
+                      Abierto ahora
                       <span aria-hidden>x</span>
                     </button>
                   ) : null}
@@ -796,7 +779,7 @@ export default function NegociosListClient({
                       onClick={() => setQuickFilterDelivery(false)}
                       className="dir-filter-active inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition"
                     >
-                      Con envio
+                      Con entrega
                       <span aria-hidden>x</span>
                     </button>
                   ) : null}
@@ -927,7 +910,7 @@ export default function NegociosListClient({
                 onClick={() => updateFilters({ order: DEFAULT_ORDER }, { resetPage: true })}
                 className="inline-flex items-center gap-2 px-4 py-2 bg-purple-600 text-white rounded-full text-sm font-semibold hover:bg-purple-700 transition-all shadow-md ring-2 ring-purple-300"
               >
-                {uiFilters.order === 'rating' ? 'Mejor calificados' : 'A-Z'}
+                      {uiFilters.order === 'rating' ? 'Mejor valorados' : uiFilters.order === 'recent' ? 'Nuevos' : 'A-Z'}
                 <span className="text-white hover:scale-110 transition-transform">x</span>
               </button>
             )}
@@ -1097,6 +1080,7 @@ export default function NegociosListClient({
                         <div key={business.id}>
                           <BusinessCard
                             business={business}
+                            directoryMode
                             onViewDetails={(selected) => setSelectedBusiness(selected)}
                           />
                         </div>
@@ -1140,6 +1124,7 @@ export default function NegociosListClient({
                           <div key={biz.id}>
                             <BusinessCard 
                               business={biz}
+                              directoryMode
                               onViewDetails={(business) => setSelectedBusiness(business)}
                             />
                           </div>
@@ -1175,6 +1160,7 @@ export default function NegociosListClient({
                         <div key={biz.id}>
                           <BusinessCard 
                             business={biz}
+                            directoryMode
                             onViewDetails={(business) => setSelectedBusiness(business)}
                           />
                         </div>

@@ -128,6 +128,7 @@ export interface BusinessPreview {
   id: string;
   slug?: string;
   name: string;
+  createdAt?: string;
   category: string;
   categoryId?: string;
   categoryName?: string;
@@ -169,6 +170,7 @@ export const pickBusinessPreview = (biz: Business): BusinessPreview => {
     id: biz.id ?? "",
     slug: biz.slug,
     name: biz.name,
+    createdAt: biz.createdAt,
     category: categoryName ?? biz.category ?? "",
     categoryId: biz.categoryId ?? resolved.categoryId,
     categoryName: categoryName ?? resolved.categoryName,

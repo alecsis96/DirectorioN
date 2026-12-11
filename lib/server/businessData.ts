@@ -19,6 +19,17 @@ export function asString(value: any, fallback: string = ""): string {
   return str.length ? str : fallback;
 }
 
+function toIsoTimestamp(value: unknown): string | undefined {
+  if (!value) return undefined;
+  const date =
+    typeof value === "object" && value !== null && "toDate" in value && typeof value.toDate === "function"
+      ? value.toDate()
+      : value instanceof Date
+        ? value
+        : new Date(String(value));
+  return Number.isFinite(date.getTime()) ? date.toISOString() : undefined;
+}
+
 export function normalizeBusiness(data: any, id: string): Business {
   const lat = toNumber(data.lat ?? data.latitude ?? data.location?.lat);
   const lng = toNumber(data.lng ?? data.longitude ?? data.location?.lng);
@@ -56,6 +67,9 @@ export function normalizeBusiness(data: any, id: string): Business {
     plan: data.plan,
     featured: featuredRaw,
   });
+
+  const createdAt = toIsoTimestamp(data.createdAt);
+  if (createdAt) business.createdAt = createdAt;
 
   const priceRangeValue = asString(data.priceRange);
   if (priceRangeValue) {

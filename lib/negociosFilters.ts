@@ -2,7 +2,7 @@ import type { CategoryGroupId } from "./categoriesCatalog";
 import type { BusinessPreview } from "../types/business";
 import { sliceBusinesses } from "./pagination";
 
-export type SortMode = "destacado" | "rating" | "az";
+export type SortMode = "destacado" | "rating" | "az" | "recent";
 
 export type Filters = {
   category: string;
@@ -42,6 +42,12 @@ export function sortBusinessesByPublicCriterion(
 
     if (order === "rating") {
       return (right.rating ?? 0) - (left.rating ?? 0);
+    }
+
+    if (order === "recent") {
+      const leftCreatedAt = Date.parse(left.createdAt || "") || 0;
+      const rightCreatedAt = Date.parse(right.createdAt || "") || 0;
+      return rightCreatedAt - leftCreatedAt || left.name.localeCompare(right.name, "es");
     }
 
     const leftOpen = isOpen(left);

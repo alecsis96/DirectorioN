@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { Heart, MessageCircle, Star } from "lucide-react";
 import { FaMotorcycle } from "react-icons/fa";
 import { waLink } from "../lib/helpers/contact";
+import { normalizeWhatsAppRecipient } from "../lib/adminApplicationContact";
 import { trackCTA, trackBusinessInteraction } from "../lib/telemetry";
 import type { Business, BusinessPreview } from "../types/business";
 import { useFavorites } from "../context/FavoritesContext";
@@ -16,6 +18,7 @@ type CardBusiness = BusinessPreview | Business;
 type Props = {
   business: CardBusiness;
   onViewDetails?: (business: CardBusiness) => void;
+  directoryMode?: boolean;
 };
 
 type PlanVariant = "free" | "featured" | "sponsor";
@@ -116,7 +119,7 @@ function getFallbackLogo(business: CardBusiness, isPremium: boolean) {
   );
 }
 
-const BusinessCard: React.FC<Props> = ({ business, onViewDetails }) => {
+const BusinessCard: React.FC<Props> = ({ business, onViewDetails, directoryMode = false }) => {
   const businessId = business?.id || (business as any)?.businessId || undefined;
   const planInput = asPlanInput({
     plan: "plan" in business ? business.plan : undefined,
@@ -126,12 +129,16 @@ const BusinessCard: React.FC<Props> = ({ business, onViewDetails }) => {
   const styles = CARD_STYLES[plan];
   const isPremium = plan !== "free";
   const imageSrc = getBusinessImage(business) || getFallbackLogo(business, isPremium);
-  const whatsappHref = business.WhatsApp ? waLink(business.WhatsApp) : "";
+  const directoryWhatsApp = directoryMode ? normalizeWhatsAppRecipient(business.WhatsApp) : "";
+  const whatsappHref = directoryMode
+    ? directoryWhatsApp ? waLink(directoryWhatsApp) : ""
+    : business.WhatsApp ? waLink(business.WhatsApp) : "";
+  const detailHref = directoryMode && businessId ? `/negocios/${encodeURIComponent(businessId)}` : null;
   const statusChip = resolveCardStatusChip(business);
   const { favorites, addFavorite, removeFavorite } = useFavorites();
   const isFavorite = businessId ? favorites.includes(businessId) : false;
   const [isTogglingFavorite, setIsTogglingFavorite] = useState(false);
-  const isInteractive = Boolean(onViewDetails);
+  const isInteractive = !directoryMode && Boolean(onViewDetails);
   const isClosed = statusChip?.tone === "closed";
   const hasEnvio = business.hasEnvio === true;
   const reviewCount = Number((business as any).reviewCount || 0);
@@ -145,6 +152,11 @@ const BusinessCard: React.FC<Props> = ({ business, onViewDetails }) => {
 
     trackBusinessInteraction("business_card_clicked", businessId || "", business.name, business.category);
     onViewDetails(business);
+  };
+
+  const handleDirectoryDetailsClick = () => {
+    if (!businessId) return;
+    trackBusinessInteraction("business_card_clicked", businessId, business.name, business.category);
   };
 
   const handleFavoriteToggle = async (event: React.MouseEvent) => {
@@ -188,8 +200,8 @@ const BusinessCard: React.FC<Props> = ({ business, onViewDetails }) => {
           ? "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/60 focus-visible:ring-offset-2 active:scale-[0.995]"
           : ""
       }`}
-      onClick={handleCardActivate}
-      onKeyDown={handleCardKeyDown}
+      onClick={isInteractive ? handleCardActivate : undefined}
+      onKeyDown={isInteractive ? handleCardKeyDown : undefined}
       role={isInteractive ? "button" : undefined}
       tabIndex={isInteractive ? 0 : undefined}
       aria-label={isInteractive ? `Abrir detalle de ${business.name}` : undefined}
@@ -217,14 +229,35 @@ const BusinessCard: React.FC<Props> = ({ business, onViewDetails }) => {
           ) : null}
 
           <div className={`relative overflow-hidden rounded-[18px] ${styles.media} ${styles.mediaSize} ${isPremium ? "mt-1" : ""}`}>
-            <img src={imageSrc} alt={`Imagen de ${business.name}`} className="h-full w-full object-cover object-center" />
+            {detailHref ? (
+              <Link
+                href={detailHref}
+                onClick={handleDirectoryDetailsClick}
+                aria-label={`Ver ficha de ${business.name}`}
+                className="dir-focusable block h-full w-full"
+              >
+                <img src={imageSrc} alt={`Imagen de ${business.name}`} className="h-full w-full object-cover object-center" />
+              </Link>
+            ) : (
+              <img src={imageSrc} alt={`Imagen de ${business.name}`} className="h-full w-full object-cover object-center" />
+            )}
           </div>
         </div>
 
         <div className="min-w-0 flex-1">
           <div className={`${isPremium ? "mt-0.5" : "mt-2.5"} flex items-start`}>
             <h3 className={`min-w-0 flex-1 font-bold tracking-tight text-gray-900 ${styles.title}`}>
-              <span className="line-clamp-2">{business.name}</span>
+              {detailHref ? (
+                <Link
+                  href={detailHref}
+                  onClick={handleDirectoryDetailsClick}
+                  className="dir-brand-link dir-focusable line-clamp-2 rounded-sm"
+                >
+                  {business.name}
+                </Link>
+              ) : (
+                <span className="line-clamp-2">{business.name}</span>
+              )}
             </h3>
           </div>
 
@@ -278,35 +311,73 @@ const BusinessCard: React.FC<Props> = ({ business, onViewDetails }) => {
             </div>
           ) : null}
 
-          <div className="mt-4">
-            {whatsappHref && !isClosed ? (
-              <a
-                href={whatsappHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`dir-whatsapp-action inline-flex h-10 w-full items-center justify-center gap-2 rounded-2xl px-3 text-[13px] font-semibold transition sm:h-10 sm:text-sm ${styles.cta}`}
-                aria-label={`Enviar mensaje por WhatsApp a ${business.name}`}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  trackCTA("whatsapp", businessId || "", business.name);
-                }}
-              >
-                <MessageCircle className="h-4 w-4" />
-                WhatsApp
-              </a>
-            ) : whatsappHref && isClosed ? (
-              <button
-                type="button"
-                disabled
-                className="inline-flex h-10 w-full cursor-default items-center justify-center gap-2 rounded-2xl bg-gray-200 px-3 text-[13px] font-semibold text-gray-500 sm:h-10 sm:text-sm"
-                aria-label={`Negocio cerrado: ${business.name}`}
-                onClick={(event) => event.stopPropagation()}
-              >
-                <MessageCircle className="h-4 w-4" />
-                WhatsApp
-              </button>
-            ) : null}
-          </div>
+          {directoryMode ? (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {whatsappHref && !isClosed ? (
+                <a
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="dir-whatsapp-action dir-focusable inline-flex min-h-11 min-w-[104px] flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold transition sm:px-3 sm:text-sm"
+                  aria-label={`Enviar mensaje por WhatsApp a ${business.name}`}
+                  onClick={() => trackCTA("whatsapp", businessId || "", business.name)}
+                >
+                  <MessageCircle className="h-4 w-4 shrink-0" />
+                  WhatsApp
+                </a>
+              ) : whatsappHref && isClosed ? (
+                <button
+                  type="button"
+                  disabled
+                  className="inline-flex min-h-11 min-w-[104px] flex-1 cursor-default items-center justify-center gap-1.5 rounded-lg bg-gray-200 px-2 text-[13px] font-semibold text-gray-500 sm:px-3 sm:text-sm"
+                  aria-label={`Negocio cerrado: ${business.name}`}
+                >
+                  <MessageCircle className="h-4 w-4 shrink-0" />
+                  WhatsApp
+                </button>
+              ) : null}
+              {detailHref ? (
+                <Link
+                  href={detailHref}
+                  onClick={handleDirectoryDetailsClick}
+                  className={`${whatsappHref ? 'dir-secondary-action' : 'dir-primary-action'} dir-focusable inline-flex min-h-11 min-w-[104px] flex-1 items-center justify-center gap-1 rounded-lg px-2 text-[13px] font-semibold transition sm:px-3 sm:text-sm`}
+                  aria-label={`Ver ficha de ${business.name}`}
+                >
+                  Ver ficha <span aria-hidden="true">›</span>
+                </Link>
+              ) : null}
+            </div>
+          ) : (
+            <div className="mt-4">
+              {whatsappHref && !isClosed ? (
+                <a
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`dir-whatsapp-action inline-flex h-10 w-full items-center justify-center gap-2 rounded-2xl px-3 text-[13px] font-semibold transition sm:h-10 sm:text-sm ${styles.cta}`}
+                  aria-label={`Enviar mensaje por WhatsApp a ${business.name}`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    trackCTA("whatsapp", businessId || "", business.name);
+                  }}
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  WhatsApp
+                </a>
+              ) : whatsappHref && isClosed ? (
+                <button
+                  type="button"
+                  disabled
+                  className="inline-flex h-10 w-full cursor-default items-center justify-center gap-2 rounded-2xl bg-gray-200 px-3 text-[13px] font-semibold text-gray-500 sm:h-10 sm:text-sm"
+                  aria-label={`Negocio cerrado: ${business.name}`}
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  WhatsApp
+                </button>
+              ) : null}
+            </div>
+          )}
         </div>
       </div>
     </article>

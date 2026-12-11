@@ -15,16 +15,15 @@ import { DEFAULT_FILTER_STATE, DEFAULT_ORDER, type Filters, type SortMode } from
 import { resolveCategory, type CategoryGroupId } from '../../lib/categoriesCatalog';
 
 export const metadata: Metadata = {
-  title: 'Negocios y promociones en Yajalon | YajaGon',
-  description:
-    'Explora negocios locales en Yajalon, encuentra promociones activas y contacta por WhatsApp desde una sola vista.',
+  title: 'Negocios en Yajalón | YajaGon',
+  description: 'Explora negocios de Yajalón y consulta la información de contacto disponible.',
   robots: {
     index: true,
     follow: true,
   },
   openGraph: {
-    title: 'Negocios y promociones en Yajalon | YajaGon',
-    description: 'Explora negocios locales, promociones activas y contactos por WhatsApp en Yajalon.',
+    title: 'Negocios en Yajalón | YajaGon',
+    description: 'Explora negocios de Yajalón y consulta la información de contacto disponible.',
     type: 'website',
   },
 };
@@ -57,7 +56,7 @@ async function buildBusinessesResult(params: SearchParams) {
   const coloniaRaw = typeof params.co === 'string' ? params.co : '';
   const colonia = normalizeColonia(coloniaRaw);
   const orderParam = typeof params.o === 'string' ? (params.o as SortMode) : DEFAULT_ORDER;
-  const order: SortMode = ['destacado', 'rating', 'az'].includes(orderParam) ? orderParam : DEFAULT_ORDER;
+  const order: SortMode = ['destacado', 'rating', 'az', 'recent'].includes(orderParam) ? orderParam : DEFAULT_ORDER;
   const pageParam = Number.parseInt(typeof params.p === 'string' ? params.p : '1', 10);
   const page = Number.isFinite(pageParam) && pageParam > 0 ? pageParam : 1;
   const query = typeof params.q === 'string' ? params.q.slice(0, 80) : '';

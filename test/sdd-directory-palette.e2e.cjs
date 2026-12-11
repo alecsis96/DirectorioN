@@ -102,7 +102,7 @@ function contrast(first, second) {
 
     const deliverySearch = page.locator('input[placeholder="Buscar..."]:visible');
     assert.equal(await deliverySearch.count(), 1, 'single directory search at 390px');
-    const deliveryChip = page.getByRole('button', { name: /Delivery/ });
+    const deliveryChip = page.locator('nav.sticky').getByRole('button', { name: /Con entrega/ });
     assert.equal(await deliveryChip.count(), 1, 'delivery filter is available in mobile navigation');
     const deliveryColor = await deliveryChip.evaluate((el) => getComputedStyle(el).backgroundColor);
     assert.equal(deliveryColor, 'rgb(23, 50, 77)', 'delivery selection is navy, not a primary orange action');

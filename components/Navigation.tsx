@@ -557,7 +557,7 @@ function NavigationContent() {
 
         {/* Mobile Search Bar con filtros */}
         {showSearch && (
-          <div className={`px-4 pt-2 md:hidden ${pathname?.startsWith('/negocios') ? 'pb-3' : 'pb-0'}`}>
+          <div className={`px-2 pt-2 md:hidden sm:px-4 ${pathname?.startsWith('/negocios') ? 'pb-3' : 'pb-0'}`}>
             
             {/* Filtros rápidos tipo chips - Solo en /negocios */}
             {pathname?.startsWith('/negocios') && (
@@ -565,7 +565,7 @@ function NavigationContent() {
                 <button
                   type="button"
                   onClick={() => setShowFiltersModal(true)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap border flex-shrink-0 transition-all ${
+                  className={`flex min-h-10 items-center gap-1.5 px-2 py-2 rounded-full text-xs font-medium whitespace-nowrap border flex-shrink-0 transition-all ${
                     activeFiltersCount > 0
                       ? 'dir-filter-active'
                       : 'dir-secondary-control'
@@ -595,42 +595,17 @@ function NavigationContent() {
                     const targetPath = pathname || '/negocios';
                     router.push(`${targetPath}?${nextParams.toString()}`);
                   }}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 transition-all ${
+                  className={`flex min-h-10 items-center gap-1.5 px-2 py-2 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 transition-all ${
                     params?.get('quickFilter') === 'open'
                       ? 'dir-open-active'
                       : 'dir-secondary-control'
                   }`}
                 >
                   {params?.get('quickFilter') === 'open' && <span className="text-white font-bold">✓</span>}
-                  ⏰ Abierto ahora
+                  Abierto ahora
                 </button>
                 
-                {/* Mejor valorados */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextParams = new URLSearchParams(params?.toString() ?? '');
-                    const current = nextParams.get('quickFilter');
-                    if (current === 'topRated') {
-                      nextParams.delete('quickFilter');
-                    } else {
-                      nextParams.set('quickFilter', 'topRated');
-                    }
-                    nextParams.delete('p');
-                    const targetPath = pathname || '/negocios';
-                    router.push(`${targetPath}?${nextParams.toString()}`);
-                  }}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 transition-all ${
-                    params?.get('quickFilter') === 'topRated'
-                      ? 'dir-filter-active'
-                      : 'dir-secondary-control'
-                  }`}
-                >
-                  {params?.get('quickFilter') === 'topRated' && <span className="text-white font-bold">✓</span>}
-                  ⭐ Mejor valorados
-                </button>
-                
-                {/* Delivery */}
+                {/* Con entrega */}
                 <button
                   type="button"
                   onClick={() => {
@@ -645,39 +620,14 @@ function NavigationContent() {
                     const targetPath = pathname || '/negocios';
                     router.push(`${targetPath}?${nextParams.toString()}`);
                   }}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 transition-all ${
+                  className={`flex min-h-10 items-center gap-1.5 px-2 py-2 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 transition-all ${
                     params?.get('quickFilter') === 'delivery'
                       ? 'dir-filter-active'
                       : 'dir-secondary-control'
                   }`}
                 >
                   {params?.get('quickFilter') === 'delivery' && <span className="text-white font-bold">✓</span>}
-                  🚚 Delivery
-                </button>
-                
-                {/* Nuevos */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextParams = new URLSearchParams(params?.toString() ?? '');
-                    const current = nextParams.get('quickFilter');
-                    if (current === 'new') {
-                      nextParams.delete('quickFilter');
-                    } else {
-                      nextParams.set('quickFilter', 'new');
-                    }
-                    nextParams.delete('p');
-                    const targetPath = pathname || '/negocios';
-                    router.push(`${targetPath}?${nextParams.toString()}`);
-                  }}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 transition-all ${
-                    params?.get('quickFilter') === 'new'
-                      ? 'dir-filter-active'
-                      : 'dir-secondary-control'
-                  }`}
-                >
-                  {params?.get('quickFilter') === 'new' && <span className="text-white font-bold">✓</span>}
-                  🆕 Nuevos
+                  Con entrega
                 </button>
               </div>
             )}
@@ -1034,7 +984,7 @@ function NavigationContent() {
                   <option value="destacado">Destacados</option>
                   <option value="rating">Mejor valorados</option>
                   <option value="name">Nombre (A-Z)</option>
-                  <option value="recent">Más recientes</option>
+                  <option value="recent">Nuevos</option>
                 </select>
               </div>
 
