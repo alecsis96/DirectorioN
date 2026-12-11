@@ -162,11 +162,14 @@ export default function NegociosListClient({
   const [quickFilterDelivery, setQuickFilterDelivery] = useState(() => searchParams?.get('quickFilter') === 'delivery');
   const [selectedBusiness, setSelectedBusiness] = useState<BusinessPreview | Business | null>(null);
   const [showCategoriesModal, setShowCategoriesModal] = useState(false);
-  const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
+  const [viewMode, setViewMode] = useState<'list' | 'map'>(() => searchParams?.get('view') === 'map' ? 'map' : 'list');
   const [compactView] = useState(false); // Se mantiene por compatibilidad hasta retirar la variante compacta
   const [freeBusinessesLimit, setFreeBusinessesLimit] = useState(10);
   const [uiFilters, setUiFilters] = useState<Filters>(() => ({
     category: initialFilters.category || '',
+    categoryId: initialFilters.categoryId || '',
+    categoryName: initialFilters.categoryName || '',
+    categoryGroupId: initialFilters.categoryGroupId,
     colonia: initialFilters.colonia || '',
     order: initialFilters.order || DEFAULT_ORDER,
     page: initialFilters.page || 1,
@@ -178,6 +181,9 @@ export default function NegociosListClient({
   useEffect(() => {
     setUiFilters({
       category: initialFilters.category || '',
+      categoryId: initialFilters.categoryId || '',
+      categoryName: initialFilters.categoryName || '',
+      categoryGroupId: initialFilters.categoryGroupId,
       colonia: initialFilters.colonia || '',
       order: initialFilters.order || DEFAULT_ORDER,
       page: initialFilters.page || 1,
@@ -185,6 +191,9 @@ export default function NegociosListClient({
     });
   }, [
     initialFilters.category,
+    initialFilters.categoryId,
+    initialFilters.categoryName,
+    initialFilters.categoryGroupId,
     initialFilters.colonia,
     initialFilters.order,
     initialFilters.page,
@@ -252,7 +261,8 @@ export default function NegociosListClient({
   const syncUrl = useCallback(
     (next: Filters) => {
       if (typeof window === 'undefined') return;
-      const params = new URLSearchParams();
+      const params = new URLSearchParams(window.location.search);
+      params.delete('c'); params.delete('g'); params.delete('co'); params.delete('o'); params.delete('p'); params.delete('q');
       const categoryParam = next.categoryId || next.category;
       if (categoryParam) params.set('c', categoryParam);
       if (next.categoryGroupId) params.set('g', next.categoryGroupId);
@@ -285,7 +295,9 @@ export default function NegociosListClient({
           category: partial.category ?? prev.category,
           categoryId: partial.categoryId ?? prev.categoryId,
           categoryName: partial.categoryName ?? prev.categoryName,
-          categoryGroupId: partial.categoryGroupId ?? prev.categoryGroupId,
+          categoryGroupId: Object.prototype.hasOwnProperty.call(partial, 'categoryGroupId')
+            ? partial.categoryGroupId
+            : prev.categoryGroupId,
           colonia: partial.colonia ?? prev.colonia,
           order: partial.order ?? prev.order,
           page: nextPage,

@@ -5,7 +5,7 @@ import CampaignOffersCarousel from "../components/CampaignOffersCarousel";
 import HomeSearchPanel from "../components/home/HomeSearchPanel";
 import { getActiveOffersCampaigns } from "../lib/server/campaignsData";
 import { fetchBusinesses } from "../lib/server/businessData";
-import { CATEGORIES } from "../lib/categoriesCatalog";
+import { CATEGORIES, resolveCategory } from "../lib/categoriesCatalog";
 import { Utensils, Pill, ShoppingBag, Wrench, Sparkles } from "lucide-react";
 
 const HOME_CATEGORIES = [
@@ -27,13 +27,15 @@ export const metadata: Metadata = {
   },
 };
 
-export const dynamic = "force-static";
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const { businesses } = await fetchBusinesses(120);
   const activeOffers = (await getActiveOffersCampaigns(businesses)).slice(0, 3);
-  const categories = HOME_CATEGORIES.map((category) => {
+  const publishedCategories = businesses.map((business) => resolveCategory(business.categoryId || business.category)).filter((category) => category.matchType !== 'fallback');
+  const publishedCategoryIds = new Set(publishedCategories.map((category) => category.categoryId));
+  const publishedGroups = new Set(publishedCategories.map((category) => category.groupId));
+  const categories = HOME_CATEGORIES.filter((category) => category.group ? publishedGroups.has(category.id as any) : publishedCategoryIds.has(category.id)).map((category) => {
     const source = category.group ? null : CATEGORIES.find((item) => item.id === category.id)!;
     const group = category.group ? category.id : source!.groupId;
     return { ...category, href: `/negocios?g=${group}${source ? `&c=${source.id}` : ""}` };

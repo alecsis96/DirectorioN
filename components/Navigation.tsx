@@ -151,7 +151,8 @@ function NavigationContent() {
   const [lastScrollY, setLastScrollY] = useState(0);
   
   // Determinar si mostrar el buscador basado en la ruta
-  const showSearch = pathname === '/' || pathname === '/negocios';
+  // Home uses its inline search panel; the directory uses the global search.
+  const showSearch = pathname === '/negocios';
 
   // Detectar scroll para ocultar/mostrar navegación
   useEffect(() => {
@@ -228,7 +229,7 @@ function NavigationContent() {
     nextParams.delete('p'); // Reset page
     
     const qs = nextParams.toString();
-    const targetPath = pathname === '/' ? '/negocios' : pathname || '/negocios';
+    const targetPath = pathname || '/negocios';
     router.replace(qs ? `${targetPath}?${qs}` : targetPath, { scroll: false });
     
     isUserTypingRef.current = false;
@@ -277,7 +278,7 @@ function NavigationContent() {
     }
     nextParams.delete('p'); // Reset page
     const qs = nextParams.toString();
-    const targetPath = pathname === '/' ? '/negocios' : pathname || '/negocios';
+    const targetPath = pathname || '/negocios';
     router.push(qs ? `${targetPath}?${qs}` : targetPath);
   };
   
@@ -363,7 +364,7 @@ function NavigationContent() {
                         const nextParams = new URLSearchParams(params?.toString() ?? '');
                         nextParams.set('q', suggestion.name);
                         nextParams.delete('p');
-                        const targetPath = pathname === '/' ? '/negocios' : pathname || '/negocios';
+                        const targetPath = pathname || '/negocios';
                         router.push(`${targetPath}?${nextParams.toString()}`);
                       }}
                       className="w-full px-5 py-3 text-left hover:bg-gray-50 border-b border-gray-100 last:border-b-0 transition-colors"
@@ -526,7 +527,7 @@ function NavigationContent() {
                           const nextParams = new URLSearchParams(params?.toString() ?? '');
                           nextParams.set('q', suggestion.name);
                           nextParams.delete('p');
-                          const targetPath = pathname === '/' ? '/negocios' : pathname || '/negocios';
+                          const targetPath = pathname || '/negocios';
                           router.push(`${targetPath}?${nextParams.toString()}`);
                         }}
                         className="w-full px-4 py-3 text-left hover:bg-gray-50 border-b border-gray-100 last:border-b-0 transition-colors"
@@ -590,7 +591,7 @@ function NavigationContent() {
                       nextParams.set('quickFilter', 'open');
                     }
                     nextParams.delete('p');
-                    const targetPath = pathname === '/' ? '/negocios' : pathname || '/negocios';
+                    const targetPath = pathname || '/negocios';
                     router.push(`${targetPath}?${nextParams.toString()}`);
                   }}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 transition-all ${
@@ -615,7 +616,7 @@ function NavigationContent() {
                       nextParams.set('quickFilter', 'topRated');
                     }
                     nextParams.delete('p');
-                    const targetPath = pathname === '/' ? '/negocios' : pathname || '/negocios';
+                    const targetPath = pathname || '/negocios';
                     router.push(`${targetPath}?${nextParams.toString()}`);
                   }}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 transition-all ${
@@ -640,7 +641,7 @@ function NavigationContent() {
                       nextParams.set('quickFilter', 'delivery');
                     }
                     nextParams.delete('p');
-                    const targetPath = pathname === '/' ? '/negocios' : pathname || '/negocios';
+                    const targetPath = pathname || '/negocios';
                     router.push(`${targetPath}?${nextParams.toString()}`);
                   }}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 transition-all ${
@@ -665,7 +666,7 @@ function NavigationContent() {
                       nextParams.set('quickFilter', 'new');
                     }
                     nextParams.delete('p');
-                    const targetPath = pathname === '/' ? '/negocios' : pathname || '/negocios';
+                    const targetPath = pathname || '/negocios';
                     router.push(`${targetPath}?${nextParams.toString()}`);
                   }}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 transition-all ${
@@ -1097,3 +1098,4 @@ export default function Navigation() {
     </Suspense>
   );
 }
+

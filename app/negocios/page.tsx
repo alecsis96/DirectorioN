@@ -29,8 +29,9 @@ export const metadata: Metadata = {
   },
 };
 
-export const dynamic = 'force-static';
-export const revalidate = 60; // Cache for 60 seconds
+// searchParams must be resolved at request time; Firestore access below keeps
+// its existing in-process cache so query navigation does not refetch per key.
+export const dynamic = 'force-dynamic';
 
 type SearchParams = {
   c?: string;
