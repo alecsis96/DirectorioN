@@ -4,9 +4,11 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { auth } from '../../../firebaseConfig';
+import { normalizeFacebookPageUrl } from '../../../lib/facebookPublicLink';
 
 export type AdminBusinessRecord = {
   id: string; name: string; category: string | null; contact?: string | null; description?: string | null;
+  Facebook?: string | null; facebookPublicVerified?: boolean;
   location?: string | null; hours?: string | null; businessStatus: string; isActive: boolean;
   adminStatus: string | null; submittedAt: string | null; updatedAt?: string | null; createdAt?: string | null; reviewSubmittedAt?: string | null;
   hasOwner?: boolean; responsiblePhone?: string | null;
@@ -89,7 +91,7 @@ export default function AdminBusinessesOperations({ businesses }: { businesses: 
       const matchesRequestedBusiness = !requestedBusinessId || business.id === requestedBusinessId;
       return matchesRequestedBusiness && matchesState && (!query || [business.name, business.category, business.contact].some(value => value?.toLowerCase().includes(query)));
     });
-  }, [filter, items, search]);
+  }, [filter, items, requestedBusinessId, search]);
 
   async function review(business: AdminBusinessRecord, action: 'approve' | 'request_changes', notes?: string) {
     const user = auth.currentUser;
@@ -140,6 +142,21 @@ export default function AdminBusinessesOperations({ businesses }: { businesses: 
     } catch (error) { alert(error instanceof Error ? error.message : 'No se pudo cambiar la disponibilidad.'); }
     finally { setBusy(null); }
   }
+  async function setFacebookPublicLink(business: AdminBusinessRecord, verified: boolean) {
+    const url = normalizeFacebookPageUrl(business.Facebook);
+    if (verified && !url) return alert('El enlace no tiene un formato válido de Facebook.');
+    if (verified && !window.confirm(`Abre ${url} sin iniciar sesión y confirma que es la página oficial de ${business.name}, visible públicamente. ¿Ya lo verificaste?`)) return;
+    const user = auth.currentUser;
+    if (!user) return alert('La sesión administrativa ya no está disponible.');
+    setBusy(business.id);
+    try {
+      const response = await fetch('/api/admin/facebook-public-link', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await user.getIdToken()}` }, body: JSON.stringify({ businessId: business.id, verified }) });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(payload?.error || 'No se pudo actualizar la visibilidad.');
+      setItems(current => current.map(item => item.id === business.id ? { ...item, facebookPublicVerified: verified } : item));
+    } catch (error) { alert(error instanceof Error ? error.message : 'No se pudo actualizar la visibilidad.'); }
+    finally { setBusy(null); }
+  }
   const requestChanges = (business: AdminBusinessRecord) => { setReviewTarget(null); setChangesTarget(business); setChangesMessage(''); setChangesError(''); };
 
   return <div className="space-y-5">
@@ -155,6 +172,7 @@ export default function AdminBusinessesOperations({ businesses }: { businesses: 
           {business.businessStatus === 'in_review' ? <><button type="button" onClick={() => setReviewTarget(business)} className="rounded-xl border px-3 py-2 text-sm font-semibold">Revisar</button><button disabled={busy === business.id} onClick={() => void review(business, 'approve')} className="rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Publicar</button><button disabled={busy === business.id} onClick={() => requestChanges(business)} className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800 disabled:opacity-50">Pedir correcciones</button></> : null}
           {business.businessStatus === 'draft' ? <><Link href={`/dashboard/${business.id}`} className="rounded-xl border px-3 py-2 text-sm font-semibold">Administrar</Link>{business.hasOwner ? <button disabled={busy === business.id} onClick={() => void remindDraft(business)} className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-800 disabled:opacity-50">{business.reviewChangesRequest?.status === 'pending' ? 'Recordar correcciones' : 'Recordar'}</button> : null}{business.hasOwner && draftWhatsappHref(business) ? <a href={draftWhatsappHref(business)!} target="_blank" rel="noreferrer" className="rounded-xl border border-emerald-700 px-3 py-2 text-sm font-semibold text-emerald-800">Abrir WhatsApp</a> : null}</> : null}
           {business.businessStatus === 'published' && !isPaused(business) ? <><Link href={`/negocios/${business.id}`} target="_blank" className="rounded-xl border px-3 py-2 text-sm font-semibold">Ver</Link><Link href={`/dashboard/${business.id}`} className="rounded-xl border px-3 py-2 text-sm font-semibold">Administrar</Link><details className="relative"><summary aria-label="Más acciones" className="cursor-pointer list-none rounded-xl border px-3 py-2 text-sm font-semibold">…</summary><div className="absolute right-0 z-10 mt-1 w-36 rounded-xl border bg-white p-1 shadow-lg"><button disabled={busy === business.id} onClick={() => void togglePaused(business)} className="w-full rounded-lg px-3 py-2 text-left text-sm font-semibold text-amber-800 hover:bg-amber-50 disabled:opacity-50">Pausar</button></div></details></> : null}
+          {business.businessStatus === 'published' && normalizeFacebookPageUrl(business.Facebook) ? <div className="flex flex-wrap items-center gap-2"><a href={normalizeFacebookPageUrl(business.Facebook)!} target="_blank" rel="noopener noreferrer" className="rounded-xl border px-3 py-2 text-sm font-semibold" aria-label={`Abrir Facebook de ${business.name} para verificarlo`}>Revisar Facebook</a><button type="button" disabled={busy === business.id} onClick={() => void setFacebookPublicLink(business, !business.facebookPublicVerified)} className="rounded-xl border px-3 py-2 text-sm font-semibold disabled:opacity-50">{business.facebookPublicVerified ? 'Ocultar Facebook' : 'Habilitar Facebook público'}</button></div> : null}
           {isPaused(business) ? <><Link href={`/dashboard/${business.id}`} className="rounded-xl border px-3 py-2 text-sm font-semibold">Administrar</Link><button disabled={busy === business.id} onClick={() => void togglePaused(business)} className="rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Activar</button></> : null}
         </div>
       </article>})}</div>

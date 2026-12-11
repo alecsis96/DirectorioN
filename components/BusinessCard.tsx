@@ -14,6 +14,7 @@ import { getPublicBusinessPhoto } from "../lib/businessCardMedia";
 import { resolveCategory, type CategoryGroupId } from "../lib/categoriesCatalog";
 import { asPlanInput, getEffectivePublicVariant } from "../lib/businessPlanVisibility";
 import { resolveCardStatusChip } from "./businessCardContent";
+import { LISTING_RETURN_KEY, type ListingReturnState } from "../lib/listingReturn";
 
 type CardBusiness = BusinessPreview | Business;
 
@@ -216,8 +217,20 @@ const BusinessCard: React.FC<Props> = ({ business, onViewDetails, directoryMode 
     onViewDetails(business);
   };
 
-  const handleDirectoryDetailsClick = () => {
+  const handleDirectoryDetailsClick = (event?: React.MouseEvent<HTMLAnchorElement>) => {
     if (!businessId) return;
+    if (event?.metaKey || event?.ctrlKey || event?.shiftKey || event?.altKey || event?.button === 1) return;
+    try {
+      const state: ListingReturnState = {
+        businessId,
+        href: `${window.location.pathname}${window.location.search}`,
+        scrollY: window.scrollY,
+        savedAt: Date.now(),
+      };
+      window.sessionStorage.setItem(LISTING_RETURN_KEY, JSON.stringify(state));
+    } catch {
+      // Navigation continues even when browser storage is unavailable.
+    }
     trackBusinessInteraction("business_card_clicked", businessId, business.name, business.category);
   };
 
@@ -357,7 +370,16 @@ const BusinessCard: React.FC<Props> = ({ business, onViewDetails, directoryMode 
             ) : null}
           </div>
 
-          {(business.category || business.colonia) ? (
+          {directoryMode && (business.category || business.colonia || statusChip || hasEnvio) ? (
+            <div className={`mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 ${styles.meta}`}>
+              {business.category ? <span className="inline-flex min-w-0 items-center gap-1.5"><CategoryIcon aria-label={`Categoría: ${business.category}`} role="img" className="h-4 w-4 shrink-0 text-slate-600" /><span className="line-clamp-1">{business.category}</span></span> : null}
+              {business.colonia ? <span className="line-clamp-1">{business.colonia}</span> : null}
+              {statusChip ? <span className={`inline-flex items-center gap-1 text-[11px] font-semibold ${statusChip.tone === 'open' ? `${styles.status.open} dir-open-status` : styles.status.closed}`}><span className={`h-1.5 w-1.5 rounded-full ${statusChip.tone === 'open' ? `${styles.status.dotOpen} dir-open-dot` : styles.status.dotClosed}`} />{statusChip.label}</span> : null}
+              {hasEnvio ? <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600"><FaMotorcycle className="h-3.5 w-3.5" aria-hidden="true" />Envío</span> : null}
+            </div>
+          ) : null}
+
+          {!directoryMode && (business.category || business.colonia) ? (
             <div className={`mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 ${styles.meta}`}>
               {business.category ? <span className="line-clamp-1">{business.category}</span> : null}
               {business.category && business.colonia ? <span className="text-gray-300">•</span> : null}
@@ -376,7 +398,7 @@ const BusinessCard: React.FC<Props> = ({ business, onViewDetails, directoryMode 
             </div>
           ) : null}
 
-          {statusChip || hasEnvio ? (
+          {!directoryMode && (statusChip || hasEnvio) ? (
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {statusChip ? (
                 <span
@@ -394,7 +416,7 @@ const BusinessCard: React.FC<Props> = ({ business, onViewDetails, directoryMode 
               ) : null}
               {hasEnvio ? (
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
                     isPremium
                       ? "border-orange-200 bg-orange-50 text-orange-600"
                       : "border-gray-200 bg-gray-100 text-gray-600"

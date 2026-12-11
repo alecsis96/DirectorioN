@@ -11,6 +11,7 @@ type Props = {
   business: ShareButtonBusiness;
   source?: "detail" | "card" | string;
   className?: string;
+  iconOnly?: boolean;
 };
 
 type ShareState = "idle" | "sharing" | "copied";
@@ -41,7 +42,7 @@ function buildBusinessPath(business: ShareButtonBusiness) {
   return segment ? `/negocios/${segment}` : null;
 }
 
-export default function ShareButton({ business, source = "detail", className = "" }: Props) {
+export default function ShareButton({ business, source = "detail", className = "", iconOnly = false }: Props) {
   const [shareState, setShareState] = useState<ShareState>("idle");
   const timeoutRef = useRef<number | null>(null);
 
@@ -102,10 +103,10 @@ export default function ShareButton({ business, source = "detail", className = "
       onClick={shareBusiness}
       disabled={shareState === "sharing"}
       aria-label={`Compartir ${business.name}`}
-      className={`inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition-all hover:border-gray-300 hover:bg-gray-50 disabled:cursor-wait disabled:opacity-70 ${className}`}
+      className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white ${iconOnly ? 'px-3' : 'px-4 py-2.5'} text-sm font-semibold text-gray-700 transition-colors hover:border-gray-300 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-700 disabled:cursor-wait disabled:opacity-70 ${className}`}
     >
       <BsShare className="h-4 w-4" />
-      <span>{shareLabel}</span>
+      <span className={iconOnly ? 'sr-only' : undefined}>{shareLabel}</span>
     </button>
   );
 }

@@ -14,12 +14,14 @@ import type { BusinessPreview } from '../types/business';
 interface PremiumBusinessCardProps {
   business: BusinessPreview;
   onViewDetails: (business: BusinessPreview) => void;
+  directoryMode?: boolean;
 }
 
 export default function PremiumBusinessCard({ 
   business, 
-  onViewDetails
+  onViewDetails,
+  directoryMode = false,
 }: PremiumBusinessCardProps) {
   // Wrapper: delega todo a BusinessCard v2 que maneja la lógica de planes
-  return <BusinessCard business={business} onViewDetails={onViewDetails} />;
+  return <BusinessCard business={business} onViewDetails={onViewDetails} directoryMode={directoryMode} />;
 }

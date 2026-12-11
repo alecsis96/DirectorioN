@@ -17,9 +17,10 @@ type CardBusiness = BusinessPreview | Business;
 type Props = {
   business: CardBusiness;
   onViewDetails?: (business: CardBusiness) => void;
+  directoryMode?: boolean;
 };
 
-const BusinessCardVertical: React.FC<Props> = ({ business, onViewDetails }) => {
+const BusinessCardVertical: React.FC<Props> = ({ business, onViewDetails, directoryMode = false }) => {
   // Wrapper: delega todo a BusinessCard v2 que maneja la lógica de planes
   const handleViewDetails = (b: BusinessPreview) => {
     if (onViewDetails) {
@@ -27,7 +28,7 @@ const BusinessCardVertical: React.FC<Props> = ({ business, onViewDetails }) => {
     }
   };
 
-  return <BusinessCard business={business} onViewDetails={handleViewDetails} />;
+  return <BusinessCard business={business} onViewDetails={handleViewDetails} directoryMode={directoryMode} />;
 };
 
 export default React.memo(BusinessCardVertical);

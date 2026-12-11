@@ -1,4 +1,4 @@
-import { getBusinessStatus } from "./BusinessHours";
+import { getBusinessStatusForSchedule } from "./BusinessHours";
 import type { Business, BusinessPreview } from "../types/business";
 
 export type CardBusiness = BusinessPreview | Business;
@@ -62,15 +62,12 @@ const getCategoryText = (business: CardBusiness): string => {
 };
 
 export function resolveCardStatusChip(business: CardBusiness): CardStatusChip {
-  const hasStructuredHours = Boolean("horarios" in business && business.horarios && Object.keys(business.horarios).length > 0);
   const hoursText = asText(business.hours);
-
-  if (!hasStructuredHours && !hoursText) return null;
-  if (!hoursText) return null;
-
-  const status = getBusinessStatus(hoursText);
-
-  return status.isOpen ? { tone: "open", label: "Abierto ahora" } : { tone: "closed", label: "Cerrado" };
+  if (!hoursText && !business.horarios) return null;
+  const status = getBusinessStatusForSchedule(hoursText, business.horarios);
+  if (status.isOpen && status.closesAt) return { tone: "open", label: "Abierto" };
+  if (status.opensAt) return { tone: "closed", label: "Cerrado" };
+  return null;
 }
 
 export function resolveCardHighlight(business: CardBusiness, tier: CardTier): CardHighlight {

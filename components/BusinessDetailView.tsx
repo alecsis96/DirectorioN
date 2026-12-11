@@ -8,6 +8,7 @@ import { onAuthStateChanged } from "firebase/auth";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { FaMotorcycle } from "react-icons/fa";
 
@@ -34,6 +35,9 @@ import { getDetailViewTokens, getHeroHeight, type BusinessPlan } from "../lib/de
 import { resolveCategory } from "../lib/categoriesCatalog";
 import { MENU_FEATURE_ENABLED } from "../lib/featureFlags";
 import { getEffectivePublicVariant } from "../lib/businessPlanVisibility";
+import { getVerifiedFacebookPageUrl } from "../lib/facebookPublicLink";
+import { normalizeWhatsAppRecipient } from "../lib/adminApplicationContact";
+import { LISTING_RETURN_KEY, LISTING_SCROLL_KEY, parseListingReturnState } from "../lib/listingReturn";
 
 import { upsertReview, reviewsQuery, ReviewSchema } from "../lib/firestore/reviews";
 
@@ -97,6 +101,7 @@ interface Props {
 
 
 export default function BusinessDetailView({ business, onGalleryStateChange }: Props) {
+  const router = useRouter();
   const businessId = typeof business.id === "string" ? business.id : undefined;
 
   // Guardar en historial
@@ -489,13 +494,8 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
 
   const tel = normalizeDigits(business.phone);
   const callHref = tel ? `tel:${tel}` : "";
-  const whatsappHref = waLink(business.WhatsApp);
-  const facebookHref =
-    typeof business.Facebook === "string" && business.Facebook.trim().length
-      ? business.Facebook.startsWith("http")
-        ? business.Facebook
-        : `https://${business.Facebook}`
-      : "";
+  const whatsappHref = waLink(normalizeWhatsAppRecipient(business.WhatsApp));
+  const facebookHref = getVerifiedFacebookPageUrl(business.Facebook, business.facebookPublicVerified) || "";
   const lat =
     typeof business.location?.lat === "number"
       ? business.location.lat
@@ -509,7 +509,12 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
       ? (business as any).lng
       : null;
 
-  const mapHref = mapsLink(lat, lng, business.address || business.name);
+  const hasCoordinates = Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat!) <= 90 && Math.abs(lng!) <= 180;
+  const normalizedAddress = typeof business.address === 'string' ? business.address.trim() : '';
+  const trustedAddress = normalizedAddress.length >= 8
+    && normalizedAddress.toLowerCase() !== business.name.trim().toLowerCase()
+    && (/[0-9]/.test(normalizedAddress) || /\b(calle|avenida|av\.?|carretera|privada|prolongaci[oó]n|esquina|km)\b/i.test(normalizedAddress));
+  const mapHref = hasCoordinates || trustedAddress ? mapsLink(hasCoordinates ? lat : null, hasCoordinates ? lng : null, trustedAddress ? business.address : undefined) : "#";
   const hasMapLink = Boolean(mapHref && mapHref !== "#");
 
   const googleKey = optionalPublicEnv("NEXT_PUBLIC_GOOGLE_MAPS_KEY");
@@ -536,11 +541,6 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
     },
     [businessId, business.name, business.category]
   );
-
-  const handleMapClick = useCallback(() => {
-    if (!hasMapLink) return;
-    trackDetailCTA('maps');
-  }, [trackDetailCTA, hasMapLink]);
 
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") return;
@@ -621,6 +621,16 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
 
   const currentTheme = theme[plan as keyof typeof theme] || theme.free;
 
+  const goBackToDirectory = () => {
+    const state = parseListingReturnState(window.sessionStorage.getItem(LISTING_RETURN_KEY));
+    if (state && state.businessId === businessId && Date.now() - state.savedAt < 2 * 60 * 60 * 1000) {
+      window.sessionStorage.setItem(LISTING_SCROLL_KEY, state.href);
+      router.push(state.href, { scroll: false });
+      return;
+    }
+    router.push('/negocios');
+  };
+
   return (
     <>
       {/* JSON-LD */}
@@ -628,6 +638,12 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(ldLocalBusiness) }}
       />
+
+      <div className="mx-auto flex max-w-5xl px-4 pt-3">
+        <button type="button" onClick={goBackToDirectory} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-700" aria-label="Volver a negocios">
+          <span aria-hidden="true">←</span> Volver a negocios
+        </button>
+      </div>
 
       {/* FULL BLEED IMAGE HEADER - Edge-to-edge for sponsor and featured plans */}
       {(plan === 'sponsor' || plan === 'featured') && (
@@ -747,7 +763,7 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
               <div className="flex flex-wrap items-center gap-2 mb-1">
                 <h1 className="text-2xl font-bold text-gray-900 leading-tight break-words">{business.name}</h1>
                 {/* Badge del Plan usando design tokens */}
-                {detailTokens.badgeText && (
+                {plan !== 'free' && detailTokens.badgeText && (
                   <span className={detailTokens.badgeStyle}>
                     {detailTokens.badgeText}
                   </span>
@@ -806,16 +822,14 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
             </div>
           )}
 
-          {/* BOTONES CTA REORGANIZADOS */}
-          {/* Primera fila: WhatsApp y Llamar */}
-          <div className="grid grid-cols-2 gap-3 mb-3">
-            {/* Botón WhatsApp - Primary */}
+          {/* Contacto: WhatsApp primero; navegación, llamada y redes como acciones secundarias. */}
+          <div className="mb-3 flex flex-col gap-2">
             {whatsappHref && whatsappHref !== '#' && (
               <a
                 href={whatsappHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl font-semibold text-white bg-[#25D366] hover:bg-[#128C7E] shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-0.5"
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#128C7E] px-4 py-3 font-semibold text-white transition-colors hover:bg-[#0d6f64] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-800 focus-visible:ring-offset-2"
                 aria-label={`Enviar mensaje por WhatsApp a ${business.name}`}
                 onClick={() => trackDetailCTA('whatsapp')}
               >
@@ -826,11 +840,15 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
               </a>
             )}
             
-            {/* Botón Llamar - Secondary */}
+            {hasMapLink && (
+              <a href={mapHref} target="_blank" rel="noopener noreferrer" className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 font-semibold text-slate-800 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-700" aria-label={`Cómo llegar a ${business.name}`} onClick={() => trackDetailCTA('maps')}>
+                <_LocationIcon className="h-5 w-5" /> Cómo llegar
+              </a>
+            )}
             {callHref && callHref !== '' && (
               <a
                 href={callHref}
-                className="flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5"
+                className="inline-flex min-h-11 items-center gap-2 self-start rounded-lg px-3 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-700"
                 aria-label={`Llamar a ${business.name}`}
                 onClick={() => trackDetailCTA('call')}
               >
@@ -842,20 +860,19 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
             )}
           </div>
 
-          {/* Segunda fila: Compartir y Facebook */}
-          <div className={`mb-3 grid gap-3 ${facebookHref ? 'grid-cols-2' : 'grid-cols-1'}`}>
-            <ShareButton business={business} source="detail" />
+          <div className="mb-3 flex items-center gap-2">
+            <ShareButton business={business} source="detail" iconOnly className="h-11 w-11 rounded-lg px-0" />
 
             {facebookHref && (
               <a
                 href={facebookHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center gap-2 rounded-xl bg-[#1877F2] px-4 py-2.5 font-semibold text-white transition-all hover:bg-[#166FE5]"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-gray-200 bg-white text-[#1877F2] transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-700"
                 aria-label={`Abrir Facebook de ${business.name}`}
                 onClick={() => trackDetailCTA('facebook')}
               >
-                <FacebookIcon className="w-5 h-5" /> Facebook
+                <FacebookIcon className="w-5 h-5" />
               </a>
             )}
           </div>
@@ -922,7 +939,7 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
               </button>
             )}
             {/* Chip Mapa - solo si hay coordenadas o dirección */}
-            {hasMapLink && (
+            {canOfferInteractiveMap && (
               <button
                 onClick={() => document.getElementById('mapa-section')?.scrollIntoView({ behavior: 'smooth' })}
                 className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium transition-colors"
@@ -930,7 +947,7 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
                 </svg>
-                Cómo llegar
+              Ver mapa
               </button>
             )}
             {/* Chip Galería - Visible si el negocio tiene fotos */}
@@ -969,16 +986,7 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
                 </svg>
                 <div>
                   <p className="font-semibold text-gray-900">Dirección</p>
-                  <a
-                    href={mapHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-blue-600 hover:underline"
-                    aria-label={`Abrir direccion de ${business.name} en Google Maps`}
-                    onClick={handleMapClick}
-                  >
-                    {business.address}
-                  </a>
+                  <p className="text-gray-700">{business.address}</p>
                 </div>
               </div>
             )}
@@ -1157,9 +1165,8 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
         <OnDemandBusinessMap
           business={business}
           apiKey={googleKey}
-          externalHref={hasMapLink ? mapHref : null}
+          externalHref={null}
           disabled={dataSaverEnabled}
-          onExternalClick={handleMapClick}
         />
       </section>
 

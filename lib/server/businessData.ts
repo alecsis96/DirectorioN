@@ -54,6 +54,7 @@ export function normalizeBusiness(data: any, id: string): Business {
     phone: asString(data.phone ?? data.telefono),
     WhatsApp: asString(data.WhatsApp ?? data.whatsapp),
     Facebook: asString(data.Facebook ?? data.facebook),
+    facebookPublicVerified: data.facebookPublicVerified === true,
     price: asString(data.price ?? data.precio),
     rating: toNumber(data.rating) ?? 0,
     isOpen: String(isOpenRaw ?? "si").toLowerCase() === "no" ? "no" : "si",

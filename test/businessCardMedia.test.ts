@@ -2,15 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { getPublicBusinessPhoto } from '../lib/businessCardMedia';
 
 describe('getPublicBusinessPhoto', () => {
-  it('prefers an uploaded cover photo and then gallery photos', () => {
-    expect(getPublicBusinessPhoto({ coverUrl: 'https://cdn.example/cover.jpg', image1: 'https://cdn.example/one.jpg' }))
-      .toBe('https://cdn.example/cover.jpg');
-    expect(getPublicBusinessPhoto({ image1: 'data:image/svg+xml,%3Csvg%3Eplaceholder%3C/svg%3E', images: [{ url: 'https://cdn.example/gallery.jpg' }] }))
-      .toBe('https://cdn.example/gallery.jpg');
+  it('uses only the profile logo selected by the business', () => {
+    expect(getPublicBusinessPhoto({ logoUrl: 'https://cdn.example/profile.jpg' }))
+      .toBe('https://cdn.example/profile.jpg');
   });
 
-  it('does not use generated placeholders or logos as business photos', () => {
-    expect(getPublicBusinessPhoto({ coverUrl: 'data:image/svg+xml,%3Csvg%3Eplaceholder%3C/svg%3E', image1: null, images: [] }))
+  it('does not substitute a cover, gallery photo, or generated placeholder', () => {
+    expect(getPublicBusinessPhoto({ logoUrl: null }))
       .toBeNull();
+    expect(getPublicBusinessPhoto({ logoUrl: 'data:image/svg+xml,%3Csvg%3Eplaceholder%3C/svg%3E' })).toBeNull();
+    expect(getPublicBusinessPhoto({ logoUrl: 'javascript:alert(1)' })).toBeNull();
   });
 });

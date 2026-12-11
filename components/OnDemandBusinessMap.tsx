@@ -16,6 +16,6 @@ export default function OnDemandBusinessMap({ business, apiKey, externalHref, di
     {!showMap && canLoad && <button type="button" onClick={() => setShowMap(true)} className="rounded-lg bg-[#38761D] px-6 py-3 font-semibold text-white">Ver mapa</button>}
     {showMap && canLoad && <BusinessMapComponent business={business} apiKey={apiKey!} />}
     {externalHref && <a href={externalHref} target="_blank" rel="noopener noreferrer" onClick={onExternalClick} className="inline-flex rounded-lg border border-gray-300 px-6 py-3 font-semibold text-[#38761D]">Cómo llegar en Google Maps</a>}
-    {!apiKey && <p className="text-sm text-gray-500">Consulta la ubicación mediante Google Maps.</p>}
+    {!apiKey && <p className="text-sm text-gray-500">Usa “Cómo llegar” para abrir esta ubicación en Google Maps.</p>}
   </div>;
 }

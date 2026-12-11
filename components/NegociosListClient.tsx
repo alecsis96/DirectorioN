@@ -61,11 +61,12 @@ import {
   type Filters,
   type SortMode,
 } from '../lib/negociosFilters';
-import { getBusinessStatus } from './BusinessHours';
+import { getBusinessStatusForSchedule } from './BusinessHours';
 import { selectSponsoredRotation } from '../lib/sponsoredRotation';
 import { CATEGORY_GROUPS, resolveCategory, type CategoryGroupId } from '../lib/categoriesCatalog';
 import type { CampaignHero } from '../types/campaign';
 import { MONETIZATION_FEATURE_ENABLED } from '../lib/featureFlags';
+import { LISTING_RETURN_KEY, LISTING_SCROLL_KEY, parseListingReturnState } from '../lib/listingReturn';
 
 const BusinessModalWrapper = dynamic(() => import('./BusinessModalWrapper'), { ssr: false });
 
@@ -171,6 +172,19 @@ export default function NegociosListClient({
   }));
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const pageViewType = pathname === '/' ? 'home' : 'list';
+
+  useEffect(() => {
+    try {
+      const targetHref = `${pathname}${searchParams?.toString() ? `?${searchParams.toString()}` : ''}`;
+      if (window.sessionStorage.getItem(LISTING_SCROLL_KEY) !== targetHref) return;
+      const state = parseListingReturnState(window.sessionStorage.getItem(LISTING_RETURN_KEY));
+      window.sessionStorage.removeItem(LISTING_SCROLL_KEY);
+      if (!state || state.href !== targetHref || Date.now() - state.savedAt > 2 * 60 * 60 * 1000) return;
+      requestAnimationFrame(() => window.scrollTo({ top: state.scrollY, behavior: 'auto' }));
+    } catch {
+      // Returning to the directory still works when session storage is unavailable.
+    }
+  }, [pathname, searchParams]);
 
   useEffect(() => {
     setUiFilters({
@@ -335,7 +349,6 @@ export default function NegociosListClient({
     const normalizedCategory = uiFilters.categoryId || uiFilters.category;
     const resolvedCategoryFilter = normalizedCategory ? resolveCategory(normalizedCategory) : null;
     const normalizedQuery = uiFilters.query.trim().toLowerCase();
-    const now = new Date();
     
     const filtered = businesses.filter((biz) => {
       const resolvedBizCategory = resolveCategory(
@@ -352,8 +365,8 @@ export default function NegociosListClient({
       // Filtros rÃ¡pidos
       if (quickFilterOpen) {
         // Calcular estado en tiempo real usando el horario
-        if (!biz.hours) return false;
-        const status = getBusinessStatus(biz.hours, now);
+        if (!biz.hours && !biz.horarios) return false;
+        const status = getBusinessStatusForSchedule(biz.hours, biz.horarios);
         if (!status.isOpen) return false;
       }
       if (quickFilterTopRated && (biz.rating ?? 0) < 4.5) return false;
@@ -374,7 +387,7 @@ export default function NegociosListClient({
     
     // Orden organico compartido por todos los planes cuando monetizacion esta apagada.
     const isBusinessOpen = (business: BusinessPreview) =>
-      business.hours ? getBusinessStatus(business.hours, now).isOpen : false;
+      business.hours || business.horarios ? getBusinessStatusForSchedule(business.hours, business.horarios).isOpen : false;
     const sortGroup = (group: BusinessPreview[]) =>
       sortBusinessesByPublicCriterion(group, uiFilters.order, isBusinessOpen);
 
@@ -1083,6 +1096,7 @@ export default function NegociosListClient({
                           <div key={biz.id}>
                             <PremiumBusinessCard 
                               business={biz}
+                              directoryMode
                               onViewDetails={(business) => setSelectedBusiness(business)}
                             />
                           </div>
@@ -1095,6 +1109,7 @@ export default function NegociosListClient({
                           <div key={biz.id}>
                             <BusinessCardVertical 
                               business={biz}
+                              directoryMode
                               onViewDetails={(business) => setSelectedBusiness(business)}
                             />
                           </div>

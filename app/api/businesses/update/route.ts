@@ -1,8 +1,9 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 import { getAdminAuth, getAdminFirestore } from '../../../../lib/server/firebaseAdmin';
 import { hasAdminOverride } from '../../../../lib/adminOverrides';
 import { getResourceLimit, normalizePlan } from '../../../../lib/planPermissions';
 import { updateBusinessState } from '../../../../lib/businessStates';
+import { normalizeFacebookPageUrl } from '../../../../lib/facebookPublicLink';
 
 const ALLOWED_FIELDS = new Set([
   'name',
@@ -79,6 +80,14 @@ export async function POST(request: NextRequest) {
     const sanitized = sanitizeUpdates(updates);
     if (!Object.keys(sanitized).length) {
       return NextResponse.json({ error: 'No hay campos válidos para actualizar' }, { status: 400 });
+    }
+    if ('Facebook' in sanitized) {
+      const facebook = String(sanitized.Facebook ?? '').trim();
+      if (facebook && !normalizeFacebookPageUrl(facebook)) {
+        return NextResponse.json({ error: 'El enlace de Facebook no es válido.' }, { status: 400 });
+      }
+      // Any changed URL must be checked manually again before public display.
+      sanitized.facebookPublicVerified = false;
     }
 
     const result = await db.runTransaction(async (transaction) => {

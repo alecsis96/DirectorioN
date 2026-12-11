@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { getYajalonNow } from "../lib/yajalonTime";
 
 type StructuredHorario = {
   abierto: boolean;
@@ -129,52 +130,23 @@ const buildSchedule = (hours?: string, horarios?: Record<string, StructuredHorar
   return { schedule, hasData: Object.keys(schedule).length > 0 };
 };
 
-export function getBusinessStatus(hours: string, now = new Date()): BusinessStatus {
+export function getBusinessStatus(hours: string, now = getYajalonNow()): BusinessStatus {
   const { schedule } = buildSchedule(hours);
-  const today = now.getDay();
-  const currentMinutes = now.getHours() * 60 + now.getMinutes();
-  const todayLabel = DAY_DISPLAY[today];
-
-  const todaysSlots = (schedule[today] || []).sort((a, b) => a.open - b.open);
-  for (const slot of todaysSlots) {
-    if (currentMinutes >= slot.open && currentMinutes < slot.close) {
-      return {
-        isOpen: true,
-        closesAt: formatTime(slot.close),
-        todayLabel,
-      };
-    }
-  }
-
-  for (let offset = 0; offset < 7; offset++) {
-    const dayIndex = (today + offset) % 7;
-    const slots = (schedule[dayIndex] || []).sort((a, b) => a.open - b.open);
-    for (const slot of slots) {
-      const isToday = offset === 0;
-      if (isToday && slot.open <= currentMinutes) continue;
-      return {
-        isOpen: false,
-        opensAt: `${DAY_DISPLAY[dayIndex]} ${formatTime(slot.open)}`,
-        todayLabel,
-      };
-    }
-  }
-
-  return {
-    isOpen: false,
-    todayLabel,
-  };
+  return describeScheduleStatus(schedule, now);
 }
 
-type HoursStatus =
-  | { status: "open"; closeAt: string; message: string }
-  | { status: "closed"; nextOpen?: string; message: string }
-  | { status: "unknown"; message: string };
+export function getBusinessStatusForSchedule(
+  hours?: string,
+  horarios?: Record<string, StructuredHorario>,
+  now = getYajalonNow(),
+): BusinessStatus {
+  const { schedule } = buildSchedule(hours, horarios);
+  return describeScheduleStatus(schedule, now);
+}
 
 const formatNextOpen = (dayIndex: number, minutes: number) => `${DAY_DISPLAY[dayIndex]} ${formatTime(minutes)}`;
 
-const describeStatus = (schedule: Schedule): HoursStatus => {
-  const now = new Date();
+function describeScheduleStatus(schedule: Schedule, now: Date): BusinessStatus {
   const today = now.getDay();
   const currentMinutes = now.getHours() * 60 + now.getMinutes();
 
@@ -183,9 +155,9 @@ const describeStatus = (schedule: Schedule): HoursStatus => {
     if (currentMinutes >= slot.open && currentMinutes < slot.close) {
       const closeAt = formatTime(slot.close);
       return {
-        status: "open",
-        closeAt,
-        message: `Cierra a las ${closeAt}`,
+        isOpen: true,
+        closesAt: closeAt,
+        todayLabel: DAY_DISPLAY[today],
       };
     }
   }
@@ -199,27 +171,24 @@ const describeStatus = (schedule: Schedule): HoursStatus => {
       if (isToday && currentMinutes < slot.open) {
         const nextOpen = formatNextOpen(dayIndex, slot.open);
         return {
-          status: "closed",
-          nextOpen,
-          message: `Abre hoy a las ${formatTime(slot.open)}`,
+          isOpen: false,
+          opensAt: nextOpen,
+          todayLabel: DAY_DISPLAY[today],
         };
       }
       if (!isToday) {
         const nextOpen = formatNextOpen(dayIndex, slot.open);
         return {
-          status: "closed",
-          nextOpen,
-          message: `Abre ${nextOpen}`,
+          isOpen: false,
+          opensAt: nextOpen,
+          todayLabel: DAY_DISPLAY[today],
         };
       }
     }
   }
 
-  return {
-    status: "unknown",
-    message: "Horario no disponible",
-  };
-};
+  return { isOpen: false, todayLabel: DAY_DISPLAY[today] };
+}
 
 const formatSummary = (schedule: Schedule) => {
   if (!Object.keys(schedule).length) return "\u2014";
@@ -288,7 +257,7 @@ const formatSummary = (schedule: Schedule) => {
 export default function BusinessHours({ hours, horarios }: BusinessHoursProps) {
   const { schedule, hasData } = useMemo(() => buildSchedule(hours, horarios), [hours, horarios]);
   const summary = useMemo(() => formatSummary(schedule), [schedule]);
-  const status = useMemo(() => describeStatus(schedule), [schedule]);
+  const status = useMemo(() => describeScheduleStatus(schedule, getYajalonNow()), [schedule]);
 
   if (!hasData) {
     return (
@@ -313,21 +282,21 @@ export default function BusinessHours({ hours, horarios }: BusinessHoursProps) {
         <p className="font-semibold text-gray-900">Horario</p>
         <p className="text-sm text-gray-600">
           {summary}
-          {status.status !== 'unknown' && (
+          {(status.closesAt || status.opensAt) && (
             <span className="inline-flex items-center gap-1 ml-2">
               <span className="inline-block">·</span>
               <span className={`inline-flex items-center gap-1 ${
-                status.status === 'open' 
+                status.isOpen
                   ? 'text-green-600' 
                   : 'text-gray-500'
               }`}>
                 <span className={`inline-block w-2 h-2 rounded-full ${
-                  status.status === 'open' 
+                status.isOpen
                     ? 'bg-green-500' 
                     : 'bg-gray-400'
                 }`}></span>
                 <span className="font-medium">
-                  {status.status === 'open' ? 'Abierto' : 'Cerrado'}
+                  {status.isOpen ? `Abierto · cierra a las ${status.closesAt}` : 'Cerrado'}
                 </span>
               </span>
             </span>

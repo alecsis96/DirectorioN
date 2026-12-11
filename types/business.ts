@@ -28,6 +28,7 @@ export type Business = {
   phone?: string;
   WhatsApp?: string;
   Facebook?: string;
+  facebookPublicVerified?: boolean;
   price?: string;
   rating?: number;
   reviewCount?: number;
@@ -154,6 +155,7 @@ export interface BusinessPreview {
   image2?: string | null;
   image3?: string | null;
   logoUrl?: string | null;
+  facebookPublicVerified?: boolean;
   coverUrl?: string | null;
   images?: { url?: string | null; publicId?: string }[];
   location?: { lat: number; lng: number } | null;
@@ -193,6 +195,7 @@ export const pickBusinessPreview = (biz: Business): BusinessPreview => {
     image2: biz.image2,
     image3: biz.image3,
     logoUrl: biz.logoUrl,
+    facebookPublicVerified: biz.facebookPublicVerified === true,
     coverUrl: biz.coverUrl,
     images: biz.images,
     location: biz.location,
