@@ -21,10 +21,10 @@ export default function CampaignOffersCarousel({
     <section className={`mb-8 ${className}`}>
       <div className="mb-3 flex items-end justify-between gap-4">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-600">Ofertas activas</p>
-          <h2 className="mt-1 text-xl font-semibold text-slate-950">Promos para pedir mas rapido</h2>
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-700">Ofertas activas</p>
+          <h2 className="mt-1 text-xl font-semibold text-slate-950">Promociones activas</h2>
         </div>
-        <p className="hidden text-sm text-slate-500 sm:block">Desliza y toca para abrir la promo</p>
+        <p className="hidden text-sm text-slate-500 sm:block">Desliza y toca para ver la promoción</p>
       </div>
 
       <div className="-mx-4 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:px-0">

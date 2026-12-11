@@ -1,4 +1,4 @@
-﻿/**
+/**
  * NegociosListClient - Lista principal de negocios con filtros y bÃºsqueda
  * 
  * CARD RENDERING STRATEGY (Actualizado 2026-01-24):
@@ -156,10 +156,10 @@ export default function NegociosListClient({
   const { favorites, addFavorite, removeFavorite } = useFavorites();
   const [prefersDataSaver, setPrefersDataSaver] = useState(false);
   const [isFetching, setIsFetching] = useState(false);
-  const [quickFilterOpen, setQuickFilterOpen] = useState(false);
+  const [quickFilterOpen, setQuickFilterOpen] = useState(() => searchParams?.get('quickFilter') === 'open');
   const [quickFilterTopRated, setQuickFilterTopRated] = useState(false);
   const [quickFilterNew, setQuickFilterNew] = useState(false);
-  const [quickFilterDelivery, setQuickFilterDelivery] = useState(false);
+  const [quickFilterDelivery, setQuickFilterDelivery] = useState(() => searchParams?.get('quickFilter') === 'delivery');
   const [selectedBusiness, setSelectedBusiness] = useState<BusinessPreview | Business | null>(null);
   const [showCategoriesModal, setShowCategoriesModal] = useState(false);
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
@@ -265,11 +265,15 @@ export default function NegociosListClient({
       if (geo?.lat) params.set('lat', geo.lat);
       if (geo?.lng) params.set('lng', geo.lng);
       if (geo?.radius) params.set('radius', geo.radius);
+      const quickFilter = quickFilterOpen ? 'open' : quickFilterDelivery ? 'delivery' : quickFilterTopRated ? 'topRated' : quickFilterNew ? 'new' : '';
+      if (quickFilter) params.set('quickFilter', quickFilter);
+      if (viewMode === 'map') params.set('view', 'map');
+      else params.delete('view');
       const qs = params.toString();
       const nextUrl = qs ? `${pathname}?${qs}` : pathname;
       window.history.replaceState({}, '', nextUrl);
     },
-    [pathname],
+    [pathname, quickFilterOpen, quickFilterDelivery, quickFilterTopRated, quickFilterNew, viewMode],
   );
 
   const updateFilters = useCallback(
