@@ -43,7 +43,7 @@ function yajalonWeekdayAndHours() {
   const submittedRequests = [];
   const { scheduleDay } = yajalonWeekdayAndHours();
   const openFixture = {
-    name: 'ZZ SDD preview horario abierto',
+    name: 'ZZ SDD preview Pollería Rosticería con un nombre de negocio extenso',
     category: 'Pollería / Rosticería', categoryId: 'polleria_rosticeria', categoryGroupId: 'food',
     businessStatus: 'published', status: 'published', isActive: true, plan: 'free',
     logoUrl: profilePhotoUrl,
@@ -151,10 +151,17 @@ function yajalonWeekdayAndHours() {
     const whatsapp = page.getByRole('link', { name: `Enviar mensaje por WhatsApp a ${openFixture.name}` });
     assert.equal(await whatsapp.count(), 1, 'one WhatsApp primary action');
     assert.match(await whatsapp.getAttribute('href'), /wa\.me\/5299999999/);
+    assert.equal(await whatsapp.innerText(), 'Escribir por WhatsApp', 'primary CTA uses the approved clear wording');
+    assert.match(await page.locator('[data-detail-hours-status]').innerText(), /^Abierto hasta las /, 'validated schedule is summarized before contact');
+    assert.equal(await page.locator('[data-detail-delivery]').innerText(), 'Con envío', 'delivery is shown only for the synthetic business that offers it');
+    const practicalStatusBox = await page.locator('[data-detail-hours-status]').boundingBox();
+    const whatsappBox = await whatsapp.boundingBox();
+    assert.ok(practicalStatusBox && whatsappBox && practicalStatusBox.y < whatsappBox.y, 'hours and delivery information precede the WhatsApp CTA');
+    assert.equal(await page.locator('[data-business-profile-photo]').getAttribute('src'), profilePhotoUrl, 'detail uses the business profile image, not its cover/gallery');
     const secondaryActions = [
       page.getByRole('link', { name: `Llamar a ${openFixture.name}` }),
-      page.getByRole('link', { name: `Abrir Facebook de ${openFixture.name}` }),
       page.getByRole('button', { name: `Compartir ${openFixture.name}` }),
+      page.getByRole('link', { name: `Abrir Facebook de ${openFixture.name}` }),
       page.getByRole('button', { name: `Reportar problema con ${openFixture.name}` }),
     ];
     for (const action of secondaryActions) {
@@ -166,8 +173,16 @@ function yajalonWeekdayAndHours() {
     assert.equal(await page.getByRole('button', { name: 'Descripción', exact: true }).count(), 1, 'description anchor chip remains');
     assert.equal(await page.getByRole('button', { name: 'Cómo llegar', exact: true }).count(), 1, 'location anchor chip remains separate from contact link');
     assert.equal(await page.getByRole('button', { name: 'Galería', exact: true }).count(), 1, 'gallery anchor chip remains');
+    await page.setViewportSize({ width: 320, height: 740 });
+    await assertNoOverflow();
+    await page.setViewportSize({ width: 390, height: 844 });
     const openActionsRow = page.locator('[data-detail-actions-row]');
     assert.equal(await openActionsRow.locator('a, button').count(), 4, 'call, verified Facebook, share, report fit in one row');
+    assert.deepEqual(
+      await openActionsRow.locator('a, button').evaluateAll((items) => items.map((item) => item.getAttribute('aria-label'))),
+      [`Llamar a ${openFixture.name}`, `Compartir ${openFixture.name}`, `Abrir Facebook de ${openFixture.name}`, `Reportar problema con ${openFixture.name}`],
+      'secondary actions follow the approved DOM order',
+    );
     const openActionTops = await openActionsRow.locator('a, button').evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top)));
     assert.equal(new Set(openActionTops).size, 1, 'all four secondary actions share one row');
     const reportRequestsBefore = submittedRequests.length;
@@ -186,16 +201,28 @@ function yajalonWeekdayAndHours() {
     }
     await page.setViewportSize({ width: 1280, height: 900 });
     await assertNoOverflow();
+    const wideRowBounds = await openActionsRow.boundingBox();
+    const wideReportBounds = await openActionsRow.getByRole('button', { name: `Reportar problema con ${openFixture.name}` }).boundingBox();
+    assert.ok(wideRowBounds && wideReportBounds, 'wide action row and report button are visible');
+    assert.ok(Math.abs(wideRowBounds.x + wideRowBounds.width - wideReportBounds.x - wideReportBounds.width) <= 1, 'Reportar sits at the far right on desktop');
     await page.screenshot({ path: 'test/artifacts/sdd-ficha-1280.png', fullPage: true });
     await page.goBack();
     await page.waitForFunction(() => window.location.pathname === '/negocios');
     await page.locator('article').filter({ hasText: noHoursFixture.name }).locator('a.dir-focusable').first().click();
     await page.getByRole('heading', { name: noHoursFixture.name }).waitFor();
+    assert.equal(await page.locator('[data-category-fallback]').count(), 1, 'detail uses the category visual when no profile image is available');
+    assert.equal(await page.locator('[data-detail-hours-status]').count(), 0, 'missing schedule is not presented as a status');
+    assert.equal(await page.locator('[data-detail-delivery]').count(), 0, 'delivery is hidden when the business does not offer it');
     assert.equal(await page.getByRole('link', { name: `Abrir Facebook de ${noHoursFixture.name}` }).count(), 0, 'unverified Facebook link is hidden');
     assert.equal(await page.getByRole('link', { name: `Llamar a ${noHoursFixture.name}` }).count(), 1, 'call action remains when Facebook is hidden');
     assert.equal(await page.getByRole('link', { name: `Enviar mensaje por WhatsApp a ${noHoursFixture.name}` }).count(), 1, 'WhatsApp remains the primary action');
     const noFacebookActionsRow = page.locator('[data-detail-actions-row]');
     assert.equal(await noFacebookActionsRow.locator('a, button').count(), 3, 'no Facebook slot or gap is left in the row');
+    assert.deepEqual(
+      await noFacebookActionsRow.locator('a, button').evaluateAll((items) => items.map((item) => item.getAttribute('aria-label'))),
+      [`Llamar a ${noHoursFixture.name}`, `Compartir ${noHoursFixture.name}`, `Reportar problema con ${noHoursFixture.name}`],
+      'unverified Facebook disappears without changing the remaining action order',
+    );
     await page.setViewportSize({ width: 320, height: 740 });
     const noFacebookActionTops = await noFacebookActionsRow.locator('a, button').evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top)));
     assert.equal(new Set(noFacebookActionTops).size, 1, 'call, share, report remain on one row without Facebook at 320px');

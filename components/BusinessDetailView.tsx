@@ -19,7 +19,7 @@ import type { ReactImageGalleryItem } from "react-image-gallery";
 import "react-image-gallery/styles/css/image-gallery.css";
 
 import BusinessHours from "./BusinessHours";
-import BusinessLogo from "./BusinessLogo";
+import { usableLogoUrl } from "./BusinessLogo";
 import OnDemandBusinessMap from "./OnDemandBusinessMap";
 import RestaurantOrderExperience from "./RestaurantOrderExperience";
 import ShareButton from "./ShareButton";
@@ -33,11 +33,13 @@ import { useBusinessHistory } from "../hooks/useBusinessHistory";
 import { generateBusinessPlaceholder } from "../lib/placeholderGenerator";
 import { getDetailViewTokens, getHeroHeight, type BusinessPlan } from "../lib/designTokens";
 import { resolveCategory } from "../lib/categoriesCatalog";
+import { CATEGORIES, CATEGORY_GROUPS } from "../lib/categoriesCatalog";
 import { MENU_FEATURE_ENABLED } from "../lib/featureFlags";
 import { getEffectivePublicVariant } from "../lib/businessPlanVisibility";
 import { getVerifiedFacebookPageUrl } from "../lib/facebookPublicLink";
 import { normalizeWhatsAppRecipient } from "../lib/adminApplicationContact";
 import { LISTING_RETURN_KEY, LISTING_SCROLL_KEY, parseListingReturnState } from "../lib/listingReturn";
+import { getBusinessStatusForSchedule } from "./BusinessHours";
 
 import { upsertReview, reviewsQuery, ReviewSchema } from "../lib/firestore/reviews";
 
@@ -206,6 +208,14 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
     () => resolveCategory(business.categoryId || business.categoryName || business.category),
     [business.categoryId, business.categoryName, business.category]
   );
+  const profilePhotoUrl = useMemo(() => usableLogoUrl(business.logoUrl), [business.logoUrl]);
+  const [profilePhotoFailed, setProfilePhotoFailed] = useState(false);
+  const categoryFallbackIcon =
+    CATEGORIES.find((category) => category.id === resolvedCategory.categoryId)?.icon
+    || CATEGORY_GROUPS.find((group) => group.id === resolvedCategory.groupId)?.icon
+    || CATEGORY_GROUPS.find((group) => group.id === 'other')?.icon
+    || '📋';
+  useEffect(() => setProfilePhotoFailed(false), [profilePhotoUrl]);
   const showOrderCart =
     MENU_FEATURE_ENABLED && resolvedCategory.groupId === "food" && Boolean(businessId);
 
@@ -496,6 +506,8 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
   const callHref = tel ? `tel:${tel}` : "";
   const whatsappHref = waLink(normalizeWhatsAppRecipient(business.WhatsApp));
   const facebookHref = getVerifiedFacebookPageUrl(business.Facebook, business.facebookPublicVerified) || "";
+  const scheduleStatus = getBusinessStatusForSchedule(business.hours, business.horarios);
+  const hasReliableScheduleStatus = Boolean(scheduleStatus.closesAt || scheduleStatus.opensAt);
   const lat =
     typeof business.location?.lat === "number"
       ? business.location.lat
@@ -749,52 +761,65 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
 
         <div className="px-4 py-5 relative z-10">
           {/* NUEVO HEADER MEJORADO */}
-          <div className="flex items-start gap-3 mb-4">
-            {/* Logo circular pequeño a la izquierda */}
-            <div className="flex-shrink-0">
-              <BusinessLogo
-                logoUrl={business.logoUrl}
-                className="w-16 h-16 rounded-full object-cover shadow-md border-2 border-white ring-2 ring-gray-100"
-              />
+          <div className="mb-3 flex min-w-0 items-start gap-3">
+            <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+              {profilePhotoUrl && !profilePhotoFailed ? (
+                <img
+                  src={profilePhotoUrl}
+                  alt=""
+                  aria-hidden="true"
+                  data-business-profile-photo="true"
+                  className="h-full w-full object-cover"
+                  onError={() => setProfilePhotoFailed(true)}
+                />
+              ) : (
+                <div
+                  role="img"
+                  aria-label={`Imagen de categoría: ${resolvedCategory.categoryName}`}
+                  data-category-fallback="true"
+                  className="flex h-full w-full items-center justify-center text-2xl"
+                >
+                  <span aria-hidden="true">{categoryFallbackIcon}</span>
+                </div>
+              )}
             </div>
 
-            {/* Nombre y Badge del plan */}
-            <div className="flex-1 min-w-0">
-              <div className="flex flex-wrap items-center gap-2 mb-1">
-                <h1 className="text-2xl font-bold text-gray-900 leading-tight break-words">{business.name}</h1>
-                {/* Badge del Plan usando design tokens */}
+            <div className="min-w-0 flex-1">
+              <p className="mb-0.5 text-xs font-medium text-slate-500">{business.category || resolvedCategory.categoryName}</p>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <h1 className="break-words text-xl font-bold leading-tight text-gray-900 sm:text-2xl">{business.name}</h1>
                 {plan !== 'free' && detailTokens.badgeText && (
-                  <span className={detailTokens.badgeStyle}>
-                    {detailTokens.badgeText}
-                  </span>
+                  <span className={detailTokens.badgeStyle}>{detailTokens.badgeText}</span>
                 )}
               </div>
-
-
-
-              {/* Categoría y Colonia */}
-              <div className="flex flex-wrap gap-2 text-sm text-gray-600">
-                {business.category && (
-                  <span className="bg-gray-100 px-2.5 py-1 rounded-full font-medium">{business.category}</span>
-                )}
-                {business.colonia && (
-                  <span className="bg-gray-100 px-2.5 py-1 rounded-full">{business.colonia}</span>
-                )}
-                {/* Rango de Precios */}
-                {(business as any).priceRange && (
-                  <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${currentTheme.priceBadge}`}>
-                    💰 {(business as any).priceRange}
-                  </span>
-                )}
-                {business.hasEnvio && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50 px-2.5 py-1 text-xs font-medium text-orange-600">
-                    <FaMotorcycle className="h-3 w-3" />
-                    Envio
-                  </span>
-                )}
-              </div>
+              {business.colonia ? <p className="mt-1 text-sm text-slate-600">{business.colonia}</p> : null}
+              {(business as any).priceRange ? (
+                <p className={`mt-1 text-xs font-medium ${currentTheme.priceBadge}`}>💰 {(business as any).priceRange}</p>
+              ) : null}
             </div>
           </div>
+
+          {(hasReliableScheduleStatus || business.hasEnvio) ? (
+            <div data-detail-practical-info="true" className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+              {hasReliableScheduleStatus ? (
+                <span
+                  data-detail-hours-status="true"
+                  className={`inline-flex items-center gap-1.5 font-medium ${scheduleStatus.isOpen ? 'text-green-700' : 'text-slate-600'}`}
+                >
+                  <span className={`h-2 w-2 rounded-full ${scheduleStatus.isOpen ? 'bg-green-600' : 'bg-slate-400'}`} aria-hidden="true" />
+                  {scheduleStatus.isOpen
+                    ? `Abierto hasta las ${scheduleStatus.closesAt}`
+                    : scheduleStatus.opensAt ? `Cerrado · abre ${scheduleStatus.opensAt}` : 'Cerrado'}
+                </span>
+              ) : null}
+              {business.hasEnvio ? (
+                <span data-detail-delivery="true" className="inline-flex items-center gap-1.5 text-slate-700">
+                  <FaMotorcycle className="h-4 w-4 text-slate-600" aria-hidden="true" />
+                  Con envío
+                </span>
+              ) : null}
+            </div>
+          ) : null}
 
           {/* Rating y reseñas */}
           {Number(business.rating ?? 0) > 0 && (
@@ -836,7 +861,7 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
                 <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
                   <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
                 </svg>
-                WhatsApp
+                Escribir por WhatsApp
               </a>
             )}
             
@@ -854,6 +879,7 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
                   Llamar
                 </a>
               ) : null}
+              <ShareButton business={business} source="detail" iconOnly className="h-11 w-11 shrink-0 rounded-lg px-0" />
               {facebookHref ? (
                 <a
                   href={facebookHref}
@@ -867,12 +893,11 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
                   <FacebookIcon className="h-4 w-4" />
                 </a>
               ) : null}
-              <ShareButton business={business} source="detail" iconOnly className="h-11 w-11 shrink-0 rounded-lg px-0" />
               {!canManage ? (
                 <button
                   type="button"
                   onClick={() => setShowReportModal(true)}
-                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-700"
+                  className="ml-auto inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-700"
                   aria-label={`Reportar problema con ${business.name}`}
                   title="Reportar problema"
                 >
