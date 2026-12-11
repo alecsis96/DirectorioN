@@ -62,6 +62,7 @@ import {
   type SortMode,
 } from '../lib/negociosFilters';
 import { getBusinessStatusForSchedule } from './BusinessHours';
+import { buildDirectoryViewHref } from '../lib/negociosView';
 import { selectSponsoredRotation } from '../lib/sponsoredRotation';
 import { CATEGORY_GROUPS, resolveCategory, type CategoryGroupId } from '../lib/categoriesCatalog';
 import type { CampaignHero } from '../types/campaign';
@@ -172,6 +173,13 @@ export default function NegociosListClient({
   }));
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const pageViewType = pathname === '/' ? 'home' : 'list';
+
+  const changeViewMode = useCallback((nextView: 'list' | 'map') => {
+    setViewMode(nextView);
+    // Native History API is integrated with App Router and keeps a Back entry
+    // while synchronizing useSearchParams; filters remain in the same URL.
+    window.history.pushState(null, '', buildDirectoryViewHref(pathname, window.location.search, nextView));
+  }, [pathname]);
 
   useEffect(() => {
     try {
@@ -620,9 +628,9 @@ export default function NegociosListClient({
           </div>
 
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <div className="hidden items-center justify-center gap-1 rounded-xl bg-gray-100 p-1 sm:flex sm:justify-start">
+                <div className="flex items-center justify-center gap-1 rounded-xl bg-gray-100 p-1 sm:justify-start">
                   <button
-                    onClick={() => setViewMode('list')}
+                    onClick={() => changeViewMode('list')}
                     className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-all ${
                       viewMode === 'list'
                         ? 'dir-nav-current shadow-sm'
@@ -635,7 +643,7 @@ export default function NegociosListClient({
                     Lista
                   </button>
                   <button
-                    onClick={() => setViewMode('map')}
+                    onClick={() => changeViewMode('map')}
                     className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-all ${
                       viewMode === 'map'
                         ? 'dir-nav-current shadow-sm'
