@@ -16,7 +16,6 @@ export default function FavoritosClient() {
   const [businesses, setBusinesses] = useState<PublicBusiness[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedBusiness, setSelectedBusiness] = useState<PublicBusiness | null>(null);
 
   useEffect(() => {
     setError(null);
@@ -43,23 +42,7 @@ export default function FavoritosClient() {
     return () => controller.abort();
   }, [favorites]);
 
-  // Manejar modal desde query params
-  useEffect(() => {
-    if (!searchParams) return;
-    
-    const businessId = searchParams.get('negocio');
-    setSelectedBusiness(businesses.find((business) => business.id === businessId) ?? null);
-  }, [searchParams, businesses]);
-
-  const handleOpenModal = (business: PublicBusiness) => {
-    setSelectedBusiness(business);
-    router.push(`/favoritos?negocio=${business.id}`, { scroll: false });
-  };
-
-  const handleCloseModal = () => {
-    setSelectedBusiness(null);
-    router.push('/favoritos', { scroll: false });
-  };
+  const selectedBusiness = businesses.find((business) => business.id === searchParams?.get('negocio'));
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -156,7 +139,9 @@ export default function FavoritosClient() {
               <BusinessCard 
                 key={business.id} 
                 business={business}
-                onViewDetails={handleOpenModal}
+                onViewDetails={({ id }) => {
+                  if (id) router.push(`/favoritos?negocio=${encodeURIComponent(id)}`, { scroll: false });
+                }}
               />
             ))}
 
@@ -174,7 +159,7 @@ export default function FavoritosClient() {
         <BusinessModalWrapper
           businessPreview={selectedBusiness}
           initialBusiness={selectedBusiness}
-          onClose={handleCloseModal}
+          onClose={() => router.push('/favoritos', { scroll: false })}
         />
       )}
     </div>

@@ -30,6 +30,7 @@ const coffee = { id: 'coffee', name: 'Café del centro', category: 'Cafetería' 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  navigation.search.delete('negocio');
 });
 
 describe('public business consumers', () => {
@@ -44,9 +45,12 @@ describe('public business consumers', () => {
   it('loads favorites in a batch, skips hidden records and reuses the public result for the modal', async () => {
     const fetch = vi.fn(async () => Response.json({ businesses: [coffee] }));
     vi.stubGlobal('fetch', fetch);
-    render(<FavoritosClient />);
+    const { rerender } = render(<FavoritosClient />);
     expect(await screen.findByText(coffee.name)).toBeInTheDocument();
-    fireEvent.click(screen.getByText(coffee.name));
+    fireEvent.click(screen.getByRole('button', { name: coffee.name }));
+    expect(navigation.push).toHaveBeenCalledWith('/favoritos?negocio=coffee', { scroll: false });
+    navigation.search.set('negocio', 'coffee');
+    rerender(<FavoritosClient />);
     expect(await screen.findByRole('heading', { name: coffee.name })).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch).toHaveBeenCalledWith('/api/businesses/public?id=coffee&id=hidden', expect.any(Object));
