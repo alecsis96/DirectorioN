@@ -1,9 +1,10 @@
-import type { Business } from '../types/business';
+import { pickPublicBusinessHours, pickPublicBusinessImages, type Business } from '../types/business';
 import { isVisible } from './businessHelpers';
 import {
   asPlanInput,
   getEffectivePublicVariant,
   isEffectivePublicPremium,
+  resolveLegacyPlan,
 } from './businessPlanVisibility';
 
 export type AlgoliaBusinessRecord = ReturnType<typeof transformBusinessForAlgolia>;
@@ -21,7 +22,7 @@ export function transformBusinessForAlgolia(business: Business & { id: string })
     phone: business.phone || '',
     whatsapp: business.WhatsApp || '',
     facebook: business.Facebook || '',
-    images: business.images?.map((image) => image.url).filter(Boolean) || [],
+    images: pickPublicBusinessImages(business.images)?.map((image) => image.url) || [],
     logo: business.logoUrl || '',
     coverUrl: business.coverUrl || '',
     rating: business.rating || 0,
@@ -30,8 +31,8 @@ export function transformBusinessForAlgolia(business: Business & { id: string })
     isFeatured: publicVariant === 'featured',
     status: 'published',
     hours: business.hours || '',
-    horarios: business.horarios || {},
-    plan: business.plan || 'free',
+    horarios: pickPublicBusinessHours(business.horarios) || {},
+    plan: resolveLegacyPlan(asPlanInput(business)),
     _geoloc: business.location?.lat && business.location?.lng
       ? { lat: business.location.lat, lng: business.location.lng }
       : business.lat && business.lng

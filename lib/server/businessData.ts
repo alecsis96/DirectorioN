@@ -1,6 +1,6 @@
 import { getAdminFirestore } from "./firebaseAdmin";
-import type { Business } from "../../types/business";
-import { resolveCategory } from "../categoriesCatalog";
+import { pickPublicBusinessHours, pickPublicBusinessImages, type Business, type PublicBusiness } from "../../types/business";
+import { CATEGORY_GROUPS, resolveCategory } from "../categoriesCatalog";
 import { isVisible } from "../businessHelpers";
 import { asPlanInput, getEffectivePublicPriority, resolveLegacyPlan } from "../businessPlanVisibility";
 
@@ -22,15 +22,15 @@ export function asString(value: any, fallback: string = ""): string {
 function toIsoTimestamp(value: unknown): string | undefined {
   if (!value) return undefined;
   const date =
-    typeof value === "object" && value !== null && "toDate" in value && typeof value.toDate === "function"
+    typeof value === "object" && "toDate" in value && typeof value.toDate === "function"
       ? value.toDate()
       : value instanceof Date
         ? value
         : new Date(String(value));
-  return Number.isFinite(date.getTime()) ? date.toISOString() : undefined;
+  return date instanceof Date && Number.isFinite(date.getTime()) ? date.toISOString() : undefined;
 }
 
-export function normalizeBusiness(data: any, id: string): Business {
+export function normalizeBusiness(data: any, id: string): PublicBusiness {
   const lat = toNumber(data.lat ?? data.latitude ?? data.location?.lat);
   const lng = toNumber(data.lng ?? data.longitude ?? data.location?.lng);
   const featuredRaw = data.featured;
@@ -39,29 +39,37 @@ export function normalizeBusiness(data: any, id: string): Business {
     asString(data.categoryId || data.categoryName || data.category || data.categoria)
   );
 
-  const business: Business = {
+  const business: PublicBusiness = {
     id,
-    name: asString(data.name ?? data.Nombre, "Negocio sin nombre"),
+    slug: asString(data.slug) || undefined,
+    name: asString(data.name ?? data.businessName ?? data.Nombre, "Negocio sin nombre"),
+    createdAt: toIsoTimestamp(data.createdAt),
     category: resolvedCategory.categoryName,
     categoryId: asString(data.categoryId) || resolvedCategory.categoryId,
-    categoryName: data.categoryName || resolvedCategory.categoryName,
-    categoryGroupId: data.categoryGroupId || resolvedCategory.groupId,
+    categoryName: asString(data.categoryName) || resolvedCategory.categoryName,
+    categoryGroupId: CATEGORY_GROUPS.find((group) => group.id === data.categoryGroupId)?.id ?? resolvedCategory.groupId,
     description: asString(data.description ?? data.descripcion),
     shortDescription: asString(data.shortDescription ?? data.short_description ?? data.resumenCorto ?? data.resumen_corto),
     specialty: asString(data.specialty ?? data.especialidad),
     promocionesActivas: asString(data.promocionesActivas),
     address: asString(data.address ?? data.direccion),
+    colonia: asString(data.colonia ?? data.neighborhood ?? data.coloniaNombre),
+    neighborhood: asString(data.neighborhood ?? data.colonia),
     phone: asString(data.phone ?? data.telefono),
     WhatsApp: asString(data.WhatsApp ?? data.whatsapp),
     Facebook: asString(data.Facebook ?? data.facebook),
     facebookPublicVerified: data.facebookPublicVerified === true,
     price: asString(data.price ?? data.precio),
     rating: toNumber(data.rating) ?? 0,
+    reviewCount: toNumber(data.reviewCount) ?? undefined,
     isOpen: String(isOpenRaw ?? "si").toLowerCase() === "no" ? "no" : "si",
     featured:
       String(featuredRaw ?? "").toLowerCase() === "si" || featuredRaw === true ? "si" : "no",
     hours: asString(data.hours ?? data.horario),
-    images: [],
+    horarios: pickPublicBusinessHours(data.horarios),
+    images: pickPublicBusinessImages(data.images) ?? [],
+    envioCost: asString(data.envioCost) || undefined,
+    envioInfo: asString(data.envioInfo) || undefined,
   };
 
   business.plan = resolveLegacyPlan({
@@ -76,20 +84,6 @@ export function normalizeBusiness(data: any, id: string): Business {
   if (priceRangeValue) {
     business.priceRange = priceRangeValue;
   }
-
-  if (data.horarios && typeof data.horarios === "object") {
-    try {
-      business.horarios = JSON.parse(JSON.stringify(data.horarios));
-    } catch {
-      business.horarios = undefined;
-    }
-  }
-
-  const coloniaValue = asString(data.colonia ?? data.neighborhood ?? data.coloniaNombre);
-  if (coloniaValue) business.colonia = coloniaValue;
-
-  const neighborhoodValue = asString(data.neighborhood ?? data.colonia);
-  if (neighborhoodValue) business.neighborhood = neighborhoodValue;
 
   const image1 = asString(data.image1 ?? data.imagen1);
   if (image1) business.image1 = image1;
@@ -108,15 +102,6 @@ export function normalizeBusiness(data: any, id: string): Business {
     business.hasEnvio = true;
   }
 
-  if (Array.isArray(data.images) && data.images.length) {
-    business.images = data.images
-      .filter((img: any) => img && img.url)
-      .map((img: any) => ({
-        url: String(img.url),
-        ...(img.publicId ? { publicId: String(img.publicId) } : {}),
-      }));
-  }
-
   if (lat !== null && lat !== undefined && lng !== null && lng !== undefined) {
     business.location = { lat, lng };
   } else {
@@ -127,7 +112,7 @@ export function normalizeBusiness(data: any, id: string): Business {
 }
 
 export interface PaginatedBusinesses {
-  businesses: Business[];
+  businesses: PublicBusiness[];
   nextId: string | null;
   hasMore: boolean;
 }

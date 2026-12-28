@@ -1,11 +1,11 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
+import { cache } from 'react';
 
 import BusinessDetailView from '../../../components/BusinessDetailView';
-import type { Business } from '../../../types/business';
 import { getAdminFirestore } from '../../../lib/server/firebaseAdmin';
-import { serializeTimestamps } from '../../../lib/server/serializeFirestore';
 import { isVisible } from '../../../lib/businessHelpers';
+import { getPublicBusiness } from '../../../lib/server/publicBusinessData';
 
 export const revalidate = 60; // Cache for 60 seconds
 
@@ -15,14 +15,7 @@ type PageProps = {
   }>;
 };
 
-async function fetchBusinessById(id: string): Promise<Business | null> {
-  const db = getAdminFirestore();
-  const snapshot = await db.doc(`businesses/${id}`).get();
-  if (!snapshot.exists) return null;
-  const data = snapshot.data() as Business;
-  if (!isVisible(data)) return null;
-  return serializeTimestamps({ id, ...data });
-}
+const fetchBusinessById = cache(getPublicBusiness);
 
 export async function generateStaticParams() {
   const db = getAdminFirestore();
@@ -32,8 +25,7 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
-  const decodedId = decodeURIComponent(id);
-  const business = await fetchBusinessById(decodedId);
+  const business = await fetchBusinessById(id);
   if (!business) {
     return {
       title: 'Negocio no encontrado',
@@ -60,8 +52,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function BusinessDetailAppPage({ params }: PageProps) {
   const { id } = await params;
-  const decodedId = decodeURIComponent(id);
-  const business = await fetchBusinessById(decodedId);
+  const business = await fetchBusinessById(id);
   if (!business) {
     notFound();
   }

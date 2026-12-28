@@ -136,7 +136,6 @@ export interface BusinessPreview {
   categoryGroupId?: CategoryGroupId;
   colonia: string;
   rating?: number | null;
-  ownerEmail?: string;
   isOpen: "si" | "no";
   address: string;
   phone?: string;
@@ -157,16 +156,53 @@ export interface BusinessPreview {
   logoUrl?: string | null;
   facebookPublicVerified?: boolean;
   coverUrl?: string | null;
-  images?: { url?: string | null; publicId?: string }[];
+  images?: { url: string }[];
   location?: { lat: number; lng: number } | null;
 }
 
-export const pickBusinessPreview = (biz: Business): BusinessPreview => {
+export type PublicBusiness = Omit<BusinessPreview, 'rating'> &
+  Pick<Business, 'Facebook' | 'price' | 'rating' | 'reviewCount' | 'envioCost' | 'envioInfo' | 'neighborhood'>;
+
+const publicScheduleDays = {
+  lunes: 'lun', martes: 'mar', miercoles: 'mie', jueves: 'jue',
+  viernes: 'vie', sabado: 'sab', domingo: 'dom',
+} as const;
+
+export function pickPublicBusinessHours(value: unknown): Business['horarios'] {
+  if (!value || typeof value !== 'object') return undefined;
+  type Schedule = NonNullable<Business['horarios']>;
+  const result: Schedule = {};
+
+  for (const [key, entry] of Object.entries(value)) {
+    if (!entry || typeof entry !== 'object') continue;
+    const normalized = key.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+    const day = (Object.keys(publicScheduleDays) as Array<keyof Schedule>)
+      .find((day) => day === normalized || publicScheduleDays[day] === normalized);
+    if (!day || (result[day] && normalized !== day)) continue;
+    result[day] = {
+      abierto: entry.abierto === true,
+      desde: typeof entry.desde === 'string' ? entry.desde : '',
+      hasta: typeof entry.hasta === 'string' ? entry.hasta : '',
+    };
+  }
+
+  return result;
+}
+
+export function pickPublicBusinessImages(value: unknown): { url: string }[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  return value.flatMap((image) =>
+    typeof image?.url === 'string' && image.url.trim() ? [{ url: image.url }] : [],
+  );
+}
+
+export const pickBusinessPreview = (biz: Business | BusinessPreview): BusinessPreview => {
   const resolved = resolveCategory(biz.categoryId || biz.categoryName || biz.category);
   const categoryName = biz.categoryName || resolved.categoryName;
   const phone = typeof biz.phone === "string" && biz.phone.trim().length ? biz.phone.trim() : undefined;
   const whatsapp = typeof biz.WhatsApp === "string" && biz.WhatsApp.trim().length ? biz.WhatsApp.trim() : undefined;
-  const sanitizedHorarios = biz.horarios ? { ...biz.horarios } : undefined;
+  const sanitizedHorarios = pickPublicBusinessHours(biz.horarios);
+  const location = biz.location;
 
   return {
     id: biz.id ?? "",
@@ -177,9 +213,8 @@ export const pickBusinessPreview = (biz: Business): BusinessPreview => {
     categoryId: biz.categoryId ?? resolved.categoryId,
     categoryName: categoryName ?? resolved.categoryName,
     categoryGroupId: biz.categoryGroupId ?? resolved.groupId,
-    colonia: biz.colonia ?? biz.neighborhood ?? "",
-    ownerEmail: biz.ownerEmail,
-    rating: typeof biz.rating === "number" ? biz.rating : null,
+    colonia: biz.colonia ?? ("neighborhood" in biz ? biz.neighborhood : undefined) ?? "",
+    rating: typeof biz.rating === "number" && Number.isFinite(biz.rating) ? biz.rating : null,
     isOpen: biz.isOpen === "no" ? "no" : "si",
     address: biz.address ?? "",
     description: biz.description,
@@ -188,7 +223,7 @@ export const pickBusinessPreview = (biz: Business): BusinessPreview => {
     promocionesActivas: biz.promocionesActivas,
     hours: biz.hours,
     hasEnvio: biz.hasEnvio === true,
-    featured: biz.featured === true || biz.featured === 'true',
+    featured: biz.featured === true || biz.featured === 'true' || biz.featured === 'si',
     plan: biz.plan,
     priceRange: biz.priceRange,
     image1: biz.image1,
@@ -197,8 +232,10 @@ export const pickBusinessPreview = (biz: Business): BusinessPreview => {
     logoUrl: biz.logoUrl,
     facebookPublicVerified: biz.facebookPublicVerified === true,
     coverUrl: biz.coverUrl,
-    images: biz.images,
-    location: biz.location,
+    images: pickPublicBusinessImages(biz.images),
+    location: location && Number.isFinite(location.lat) && Number.isFinite(location.lng)
+      ? { lat: location.lat, lng: location.lng }
+      : null,
     ...(phone ? { phone } : {}),
     ...(whatsapp ? { WhatsApp: whatsapp } : {}),
     ...(sanitizedHorarios ? { horarios: sanitizedHorarios } : {}),

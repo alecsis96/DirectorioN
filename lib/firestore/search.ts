@@ -1,6 +1,7 @@
 import { getAdminFirestore } from "../server/firebaseAdmin";
-import type { Business } from "../../types/business";
+import type { PublicBusiness } from "../../types/business";
 import { isVisible } from "../businessHelpers";
+import { normalizeBusiness } from "../server/businessData";
 
 const EARTH_RADIUS_KM = 6371;
 export const MAX_PUBLIC_SEARCH_RADIUS_KM = 50;
@@ -24,7 +25,7 @@ function distanceInKm(lat1: number, lng1: number, lat2: number, lng2: number) {
   return EARTH_RADIUS_KM * c;
 }
 
-export async function findBusinessesNear(lat: number, lng: number, radiusInKm: number): Promise<Business[]> {
+export async function findBusinessesNear(lat: number, lng: number, radiusInKm: number): Promise<PublicBusiness[]> {
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || radiusInKm <= 0) {
     return [];
   }
@@ -36,7 +37,7 @@ export async function findBusinessesNear(lat: number, lng: number, radiusInKm: n
     .where("location", "!=", null)
     .get();
 
-  const results: Business[] = [];
+  const results: PublicBusiness[] = [];
   snapshot.forEach((doc) => {
     const data = doc.data();
     if (!isVisible(data)) return;
@@ -45,7 +46,7 @@ export async function findBusinessesNear(lat: number, lng: number, radiusInKm: n
 
     const distance = distanceInKm(lat, lng, location.lat, location.lng);
     if (distance <= effectiveRadius) {
-      results.push({ id: doc.id, ...(data as Business) });
+      results.push(normalizeBusiness(data, doc.id));
     }
   });
 

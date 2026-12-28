@@ -6,67 +6,41 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useFavorites } from '../context/FavoritesContext';
 import BusinessCard from './BusinessCard';
 import BusinessModalWrapper from './BusinessModalWrapper';
-import type { Business } from '../types/business';
-import { doc, getDoc, getFirestore } from 'firebase/firestore';
-import { app } from '../firebaseConfig';
-
-const db = getFirestore(app);
+import type { PublicBusiness } from '../types/business';
+import { loadPublicBusinesses } from '../lib/publicBusinessLookup';
 
 export default function FavoritosClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { favorites } = useFavorites();
-  const [businesses, setBusinesses] = useState<Business[]>([]);
+  const [businesses, setBusinesses] = useState<PublicBusiness[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedBusiness, setSelectedBusiness] = useState<Business | null>(null);
+  const [selectedBusiness, setSelectedBusiness] = useState<PublicBusiness | null>(null);
 
   useEffect(() => {
-    async function fetchFavorites() {
-      // Filtrar favoritos válidos (strings no vacíos)
-      const validFavorites = favorites.filter(
-        (id): id is string => typeof id === 'string' && id.trim().length > 0
-      );
-
-      if (validFavorites.length === 0) {
-        setBusinesses([]);
-        setLoading(false);
-        return;
-      }
-
-      try {
-        setLoading(true);
-        setError(null);
-        
-        console.log('[FavoritosClient] Valid Favorites IDs:', validFavorites);
-        
-        // Cada favorito usa get individual para que las reglas evalúen su visibilidad.
-        const snapshots = await Promise.all(
-          validFavorites.map(async (businessId) => {
-            try {
-              return await getDoc(doc(db, 'businesses', businessId));
-            } catch (error) {
-              console.warn('[FavoritosClient] Business is not publicly readable:', businessId, error);
-              return null;
-            }
-          })
-        );
-
-        const allBusinesses = snapshots
-          .filter((snapshot): snapshot is NonNullable<typeof snapshot> => Boolean(snapshot?.exists()))
-          .map((snapshot) => ({ id: snapshot.id, ...snapshot.data() }) as Business);
-
-        console.log('[FavoritosClient] Total businesses found:', allBusinesses.length);
-        setBusinesses(allBusinesses);
-      } catch (err) {
-        console.error('Error fetching favorites:', err);
-        setError('No se pudieron cargar los favoritos. Intenta nuevamente.');
-      } finally {
-        setLoading(false);
-      }
+    setError(null);
+    if (favorites.length === 0) {
+      setBusinesses([]);
+      setLoading(false);
+      return;
     }
 
-    fetchFavorites();
+    const controller = new AbortController();
+    setLoading(true);
+    loadPublicBusinesses(favorites, controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) setBusinesses(result);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setBusinesses([]);
+        setError('No se pudieron cargar los favoritos. Intenta nuevamente.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
   }, [favorites]);
 
   // Manejar modal desde query params
@@ -74,17 +48,10 @@ export default function FavoritosClient() {
     if (!searchParams) return;
     
     const businessId = searchParams.get('negocio');
-    if (businessId) {
-      const business = businesses.find(b => b.id === businessId);
-      if (business) {
-        setSelectedBusiness(business);
-      }
-    } else {
-      setSelectedBusiness(null);
-    }
+    setSelectedBusiness(businesses.find((business) => business.id === businessId) ?? null);
   }, [searchParams, businesses]);
 
-  const handleOpenModal = (business: Business) => {
+  const handleOpenModal = (business: PublicBusiness) => {
     setSelectedBusiness(business);
     router.push(`/favoritos?negocio=${business.id}`, { scroll: false });
   };
@@ -206,6 +173,7 @@ export default function FavoritosClient() {
       {selectedBusiness && (
         <BusinessModalWrapper
           businessPreview={selectedBusiness}
+          initialBusiness={selectedBusiness}
           onClose={handleCloseModal}
         />
       )}

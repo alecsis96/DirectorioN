@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
@@ -285,7 +285,9 @@ describe('Hotfix 0.2A.2: email authorization', () => {
       .split(/\r?\n/)
       .filter((file) => file && !/(^|\/)\.env($|\.)/.test(file));
     const trackedText = trackedTextFiles
-      .map((file) => readFileSync(resolve(process.cwd(), file), 'utf8'))
+      .map((file) => resolve(process.cwd(), file))
+      .filter((file) => existsSync(file))
+      .map((file) => readFileSync(file, 'utf8'))
       .join('\n');
 
     expect(trackedText).not.toMatch(/CALLMEBOT_API_KEY\s*=\s*\d{5,}/i);

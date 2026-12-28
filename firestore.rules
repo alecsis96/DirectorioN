@@ -35,17 +35,6 @@ service cloud.firestore {
         && resource.data.ownerId == request.auth.uid;
     }
 
-    function isPublicBusiness() {
-      let adminStatus = resource.data.get('adminStatus', 'active');
-      let visibility = resource.data.get('visibility', 'published');
-      let active = resource.data.get('isActive', true);
-      return ('businessStatus' in resource.data)
-        && resource.data.businessStatus == 'published'
-        && adminStatus == 'active'
-        && visibility == 'published'
-        && active == true;
-    }
-
     function validString(val, min, max) {
       return val is string && val.size() >= min && val.size() <= max;
     }
@@ -142,13 +131,12 @@ service cloud.firestore {
 
     // ============== BUSINESSES ==============
     match /businesses/{businessId} {
-      // Lectura individual: publica solo con el predicado canonico; privada para ownerId o admin.
-      allow get: if isPublicBusiness() || isOwner(businessId) || isAdmin();
+      // El servidor publica una proyección. El documento completo es privado.
+      allow get: if isOwnerResource() || isAdmin();
       
-      // Las reglas no filtran: el cliente debe consultar solo documentos demostrablemente
-      // publicos o limitar la consulta a su ownerId. Un admin puede listar sin limite.
+      // El cliente debe limitar la consulta a su ownerId. Un admin puede listar sin límite.
       allow list: if isAdmin() ||
-                    (request.query.limit <= 100 && (isPublicBusiness() || isOwnerResource()));
+                    (request.query.limit <= 100 && isOwnerResource());
 
       // Creación: admin puede crear (para el flujo de aprobación)
       // O usuario puede crear draft con su ownerId

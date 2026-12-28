@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getAdminAuth, getAdminFirestore } from '../../../../lib/server/firebaseAdmin';
 import { hasAdminOverride } from '../../../../lib/adminOverrides';
-import { getResourceLimit, normalizePlan } from '../../../../lib/planPermissions';
 import { updateBusinessState } from '../../../../lib/businessStates';
 import { normalizeFacebookPageUrl } from '../../../../lib/facebookPublicLink';
 
@@ -16,11 +15,6 @@ const ALLOWED_FIELDS = new Set([
   'Facebook',
   'hours',
   'horarios',
-  'images',
-  'logoUrl',
-  'logoPublicId',
-  'coverUrl',
-  'coverPublicId',
   'hasEnvio',
   'lat',
   'lng',
@@ -35,27 +29,6 @@ function sanitizeUpdates(source: Record<string, unknown>) {
     target[key] = value;
   }
   return target;
-}
-
-function sanitizeImageItems(value: unknown, maxImages: number) {
-  if (!Array.isArray(value) || maxImages <= 0) return [];
-
-  return value
-    .map((item) => {
-      if (!item || typeof item !== 'object') return null;
-
-      const url = typeof (item as { url?: unknown }).url === 'string'
-        ? (item as { url: string }).url.trim().slice(0, 500)
-        : '';
-      const publicId = typeof (item as { publicId?: unknown }).publicId === 'string'
-        ? (item as { publicId: string }).publicId.trim().slice(0, 300)
-        : '';
-
-      if (!url) return null;
-      return { url, publicId };
-    })
-    .filter((item): item is { url: string; publicId: string } => Boolean(item))
-    .slice(0, maxImages);
 }
 
 export async function POST(request: NextRequest) {
@@ -103,13 +76,6 @@ export async function POST(request: NextRequest) {
       if (currentStatus === 'published' && !isAdmin) throw new Error('BUSINESS_PUBLISHED');
       if (data.businessStatus === 'deleted') throw new Error('BUSINESS_DELETED');
 
-      if ('images' in sanitized) {
-        const plan = normalizePlan(typeof data.plan === 'string' ? data.plan : 'free');
-        sanitized.images = sanitizeImageItems(
-          sanitized.images,
-          getResourceLimit(plan, 'galleryPhotos'),
-        );
-      }
       const reviewInvalidated = currentStatus === 'in_review';
       const nextState = updateBusinessState({
         ...data,

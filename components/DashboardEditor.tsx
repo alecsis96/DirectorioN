@@ -2272,7 +2272,9 @@ export default function EditBusiness({ businessId, initialBusiness, accountSecur
 
                     businessId={id!}
 
-                    images={(biz.images || []).filter((img): img is { url: string; publicId: string } => Boolean(img.url && img.publicId))}
+                    images={(biz.images || []).flatMap((img) =>
+                      img.url ? [{ url: img.url, publicId: img.publicId || '' }] : [],
+                    )}
 
                     onChange={(imgs) => setBiz((b) => b ? ({ ...b, images: imgs }) : null)}
 

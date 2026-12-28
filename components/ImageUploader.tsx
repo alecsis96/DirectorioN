@@ -1,14 +1,9 @@
 ﻿import React, { useState } from 'react';
-import { auth } from '../firebaseConfig';
+import type { BusinessImage } from '../lib/businessMedia';
+import { updateBusinessImage } from '../lib/businessMediaClient';
 import { getResourceLimit, normalizePlan } from '../lib/planPermissions';
 
-interface UpdateResponse {
-  ok: boolean;
-}
-
-type ImageItem = { url: string; publicId: string };
-
-export default function ImageUploader({ businessId, images, onChange, plan }:{ businessId: string; images: ImageItem[]; onChange: (imgs: ImageItem[]) => void; plan?: string; }){
+export default function ImageUploader({ businessId, images, onChange, plan }:{ businessId: string; images: BusinessImage[]; onChange: (imgs: BusinessImage[]) => void; plan?: string; }){
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const normalizedPlan = normalizePlan(plan);
@@ -22,106 +17,25 @@ export default function ImageUploader({ businessId, images, onChange, plan }:{ b
   const currentCount = images?.length || 0;
   const canAddMore = currentCount < maxImages;
 
-  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.currentTarget.value = '';
-    if (!file || !businessId) return;
-    
-    // Validar límite de fotos según plan
-    if (!canAddMore) {
-      setMsg(`❌ Límite de ${maxImages} fotos alcanzado para plan ${planLabel}`);
-      setTimeout(() => setMsg(''), 4000);
-      return;
-    }
-
-    // Validar tipo de archivo
-    const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
-    if (!validTypes.includes(file.type)) {
-      setMsg('❌ Solo se permiten imágenes (JPG, PNG, WEBP, GIF)');
-      return;
-    }
-
-    // Validar tamaño (máximo 5MB)
-    const maxSize = 5 * 1024 * 1024; // 5MB en bytes
-    if (file.size > maxSize) {
-      setMsg('❌ La imagen no debe superar 5MB');
-      return;
-    }
-
+  async function changeGallery(image: File | BusinessImage) {
     setBusy(true);
+    setMsg('Actualizando galería…');
     try {
-      // Cloudinary config - usar valores directos
-      const cloud = 'ddz9ez9wp';
-      const preset = 'unsigned';
-      
-      const form = new FormData();
-      form.append('file', file);
-      form.append('upload_preset', preset);
-      form.append('folder', `businesses/${businessId}`);
-      const r = await fetch(`https://api.cloudinary.com/v1_1/${cloud}/image/upload`, { method: 'POST', body: form });
-      const json = await r.json();
-      if (!json?.secure_url || !json?.public_id) throw new Error('Upload fallÃ³');
-      const item: ImageItem = { url: json.secure_url, publicId: json.public_id };
-      const nextImages = [...(images || []), item];
-      await saveImages(nextImages);
-      onChange(nextImages);
-      setMsg('Imagen subida');
-    } catch (err: any) {
-      setMsg(err?.message || 'Error al subir');
+      const result = await updateBusinessImage(businessId, 'gallery', image);
+      if (!result.images) throw new Error('No se pudo actualizar la galería.');
+      onChange(result.images);
+      setMsg(result.cleanupPending ? 'Galería actualizada. Quedó pendiente limpiar el archivo.' : 'Galería actualizada.');
+    } catch (error) {
+      setMsg(error instanceof Error ? error.message : 'No se pudo actualizar la galería.');
     } finally {
       setBusy(false);
     }
   }
 
-  async function saveImages(next: ImageItem[]) {
-    const token = await auth.currentUser?.getIdToken();
-    if (!token) throw new Error('Debes iniciar sesion');
-    const response = await fetch('/api/businesses/update', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        businessId,
-        updates: { images: next },
-      }),
-    });
-    const result: UpdateResponse | null = await response.json().catch(() => null);
-    if (!response.ok || !result?.ok) {
-      throw new Error((result as any)?.error || 'No se pudo actualizar la galeria');
-    }
-  }
-  async function handleDelete(publicId: string){
-    try {
-      setBusy(true);
-      setMsg('Eliminando...');
-      const token = await auth.currentUser?.getIdToken();
-      
-      const response = await fetch('/api/cloudinary/delete', { 
-        method:'POST', 
-        headers:{ 
-          'Content-Type':'application/json', 
-          Authorization:`Bearer ${token}` 
-        }, 
-        body: JSON.stringify({ publicId })
-      });
-      
-      const result = await response.json();
-      
-      if (!response.ok) {
-        throw new Error(result.error || 'Error al eliminar imagen');
-      }
-      
-      const next = (images || []).filter(i => i.publicId !== publicId);
-      await saveImages(next);
-      onChange(next);
-      setMsg('✅ Imagen eliminada');
-    } catch(e:any){
-      setMsg(`❌ ${e?.message || 'Error al eliminar'}`);
-    } finally { 
-      setBusy(false); 
-    }
+  function handleFile(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (file && canAddMore) void changeGallery(file);
   }
 
   if (!canUploadImages) {
@@ -172,7 +86,7 @@ export default function ImageUploader({ businessId, images, onChange, plan }:{ b
       <div className="flex flex-col gap-2">
         <input 
           type="file" 
-          accept="image/*" 
+          accept="image/jpeg,image/png,image/webp,image/gif"
           onChange={handleFile} 
           disabled={busy || !canAddMore}
           className="text-sm file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 file:cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
@@ -183,7 +97,7 @@ export default function ImageUploader({ businessId, images, onChange, plan }:{ b
           </p>
         )}
         {msg && (
-          <span className={`text-sm ${msg.includes('✅') ? 'text-green-600' : msg.includes('❌') ? 'text-red-600' : 'text-gray-600'}`}>
+          <span role="status" className={`text-sm ${msg.includes('✅') ? 'text-green-600' : msg.includes('❌') ? 'text-red-600' : 'text-gray-600'}`}>
             {busy ? 'Procesando...' : msg}
           </span>
         )}
@@ -191,13 +105,13 @@ export default function ImageUploader({ businessId, images, onChange, plan }:{ b
       
       {images?.length ? (
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-          {images.map((img) => (
-            <div key={img.publicId} className="border rounded-lg p-2 bg-white shadow-sm hover:shadow-md transition-shadow">
+          {images.map((img, index) => (
+            <div key={img.publicId || `${img.url}:${index}`} className="border rounded-lg p-2 bg-white shadow-sm hover:shadow-md transition-shadow">
               <img src={img.url} className="w-full h-40 object-cover rounded" alt="img" />
               <button 
                 type="button" 
                 className="mt-2 px-2 py-1 text-xs bg-red-500 text-white rounded w-full hover:bg-red-600 transition-colors disabled:opacity-50" 
-                onClick={() => handleDelete(img.publicId)}
+                onClick={() => changeGallery(img)}
                 disabled={busy}
               >
                 Eliminar

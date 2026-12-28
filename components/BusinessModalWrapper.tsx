@@ -2,21 +2,20 @@
 
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { doc, getDoc } from 'firebase/firestore';
-import { db } from '../firebaseConfig';
-import type { Business, BusinessPreview } from '../types/business';
+import type { Business, BusinessPreview, PublicBusiness } from '../types/business';
+import { loadPublicBusinesses } from '../lib/publicBusinessLookup';
 import BusinessDetailView from './BusinessDetailView';
 import { trackBusinessInteraction } from '../lib/telemetry';
 
 type Props = {
   businessPreview: BusinessPreview | Business;
+  initialBusiness?: PublicBusiness;
   onClose: () => void;
 };
 
-export default function BusinessModalWrapper({ businessPreview, onClose }: Props) {
-  const [fullBusiness, setFullBusiness] = useState<Business | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [hasLoaded, setHasLoaded] = useState(false);
+export default function BusinessModalWrapper({ businessPreview, initialBusiness, onClose }: Props) {
+  const [fullBusiness, setFullBusiness] = useState<PublicBusiness | null>(initialBusiness ?? null);
+  const [isLoading, setIsLoading] = useState(!initialBusiness);
   const [mounted, setMounted] = useState(false);
   const [isGalleryOpen, setIsGalleryOpen] = useState(false);
 
@@ -26,74 +25,38 @@ export default function BusinessModalWrapper({ businessPreview, onClose }: Props
     return () => setMounted(false);
   }, []);
 
+  const businessId = businessPreview.id;
+
   useEffect(() => {
-    // Prevenir ejecución múltiple
-    if (hasLoaded) return;
-    
-    console.log('[BusinessModalWrapper] Loading business:', businessPreview.id);
-    
-    // Si ya es un Business completo, usarlo directamente
-    if ('description' in businessPreview && businessPreview.description !== undefined) {
-      console.log('[BusinessModalWrapper] Using full business directly');
-      const business = businessPreview as Business;
-      setFullBusiness(business);
+    if (initialBusiness && initialBusiness.id === businessId) {
+      setFullBusiness(initialBusiness);
       setIsLoading(false);
-      setHasLoaded(true);
-      
-      // Track business viewed
-      if (business.id && business.name && business.category) {
-        trackBusinessInteraction(
-          'business_viewed',
-          business.id,
-          business.name,
-          business.category
-        );
-      }
       return;
     }
 
-    // Si no, cargar el documento completo desde Firestore
-    const fetchFullBusiness = async () => {
-      if (!businessPreview.id) {
-        console.log('[BusinessModalWrapper] No business ID');
-        setIsLoading(false);
-        setHasLoaded(true);
-        return;
-      }
+    setFullBusiness(null);
+    setIsLoading(Boolean(businessId));
+    if (!businessId) return;
 
-      console.log('[BusinessModalWrapper] Fetching from Firestore:', businessPreview.id);
-      
-      try {
-        const docRef = doc(db, 'businesses', businessPreview.id);
-        const docSnap = await getDoc(docRef);
-        
-        if (docSnap.exists()) {
-          console.log('[BusinessModalWrapper] Business loaded successfully');
-          const business = { id: docSnap.id, ...docSnap.data() } as Business;
-          setFullBusiness(business);
-          
-          // Track business viewed
-          if (business.id && business.name && business.category) {
-            trackBusinessInteraction(
-              'business_viewed',
-              business.id,
-              business.name,
-              business.category
-            );
-          }
-        } else {
-          console.log('[BusinessModalWrapper] Business not found');
-        }
-      } catch (error) {
-        console.error('[BusinessModalWrapper] Error fetching business:', error);
-      } finally {
-        setIsLoading(false);
-        setHasLoaded(true);
-      }
-    };
+    const controller = new AbortController();
+    loadPublicBusinesses([businessId], controller.signal)
+      .then(([business]) => {
+        if (!controller.signal.aborted) setFullBusiness(business ?? null);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFullBusiness(null);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoading(false);
+      });
+    return () => controller.abort();
+  }, [businessId, initialBusiness]);
 
-    fetchFullBusiness();
-  }, []); // Solo ejecutar una vez al montar
+  useEffect(() => {
+    if (fullBusiness?.id === businessId && fullBusiness?.category) {
+      trackBusinessInteraction('business_viewed', fullBusiness.id, fullBusiness.name, fullBusiness.category);
+    }
+  }, [fullBusiness, businessId]);
 
   useEffect(() => {
     // Bloquear scroll del body cuando el modal está abierto
@@ -146,7 +109,7 @@ export default function BusinessModalWrapper({ businessPreview, onClose }: Props
             <div className="flex items-center justify-center py-20">
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-600" />
             </div>
-          ) : fullBusiness ? (
+          ) : fullBusiness && fullBusiness.id === businessId ? (
             <BusinessDetailView business={fullBusiness} onGalleryStateChange={setIsGalleryOpen} />
           ) : (
             <div className="text-center py-20">

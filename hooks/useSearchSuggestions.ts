@@ -1,8 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { collection, query, where, limit, getDocs } from 'firebase/firestore';
-import { db } from '../firebaseConfig';
+import { loadPublicBusinessSuggestions } from '../lib/publicBusinessLookup';
 
 export interface SearchSuggestion {
   type: 'business' | 'category' | 'suggestion' | 'recent' | 'popular';
@@ -20,97 +19,72 @@ export function useSearchSuggestions(searchTerm: string, categories: string[]) {
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    if (searchTerm.trim().length < 2) {
-      setSuggestions([]);
-      return;
-    }
+    setSuggestions([]);
+    setIsLoading(false);
 
+    const term = searchTerm.trim().toLowerCase();
+    if (term.length < 2) return;
+
+    const controller = new AbortController();
     const fetchSuggestions = async () => {
       setIsLoading(true);
-      const term = searchTerm.toLowerCase().trim();
       const results: SearchSuggestion[] = [];
+      const businesses = await loadPublicBusinessSuggestions(term, controller.signal).catch(() => []);
+      if (controller.signal.aborted) return;
 
-      try {
-        // 1. Buscar negocios que coincidan
-        const businessesRef = collection(db, 'businesses');
-        const businessQuery = query(
-          businessesRef,
-          where('businessStatus', '==', 'published'),
-          where('adminStatus', '==', 'active'),
-          where('visibility', '==', 'published'),
-          where('isActive', '==', true),
-          limit(3)
-        );
+      const matchingBusinesses = businesses.map((business) => ({ ...business, type: 'business' as const }));
+      results.push(...matchingBusinesses);
 
-        const businessSnapshot = await getDocs(businessQuery);
-        const matchingBusinesses = businessSnapshot.docs
-          .map(doc => ({
-            id: doc.id,
-            name: doc.data().businessName || doc.data().name || '',
-            category: doc.data().category || '',
-          }))
-          .filter(b => b.name.toLowerCase().includes(term))
-          .slice(0, 3)
-          .map(b => ({
-            type: 'business' as const,
-            name: b.name,
-            category: b.category,
-            id: b.id,
-          }));
-
-        results.push(...matchingBusinesses);
-
-        // 2. Categorías que coincidan
-        const matchingCategories = categories
-          .filter(cat => cat.toLowerCase().includes(term))
-          .slice(0, 2)
-          .map(cat => ({ 
-            type: 'category' as const, 
-            name: cat 
-          }));
-
-        results.push(...matchingCategories);
-
-        // 3. Sugerencias comunes
-        const commonSuggestions = [
-          'restaurantes', 'comida', 'pizza', 'tacos', 'hamburguesas',
-          'café', 'panadería', 'postres', 'mariscos', 'antojitos',
-          'ferretería', 'construcción', 'pintura', 'herramientas',
-          'farmacia', 'medicina', 'doctor', 'dentista', 'laboratorio',
-          'ropa', 'zapatos', 'boutique', 'accesorios', 'joyería',
-          'electrónica', 'celulares', 'computadoras', 'reparación',
-          'carnicería', 'verduras', 'frutas', 'abarrotes', 'supermercado',
-          'papelería', 'librería', 'imprenta', 'copias',
-          'belleza', 'salón', 'spa', 'uñas', 'barbería',
-          'gimnasio', 'deportes', 'fitness',
-          'mecánico', 'taller', 'llantas', 'refacciones',
-          'muebles', 'decoración', 'hogar',
-          'óptica', 'lentes',
-          'veterinaria', 'mascotas',
-          'floristería', 'flores',
-          'fotografía', 'estudio',
-        ].filter(s => 
-          s.includes(term) && 
-          !results.some(r => r.name.toLowerCase() === s) &&
-          !matchingBusinesses.some(b => b.name.toLowerCase().includes(s))
-        ).slice(0, 3)
-        .map(s => ({ 
-          type: 'suggestion' as const, 
-          name: s 
+      // 2. Categorías que coincidan
+      const matchingCategories = categories
+        .filter(cat => cat.toLowerCase().includes(term))
+        .slice(0, 2)
+        .map(cat => ({
+          type: 'category' as const,
+          name: cat
         }));
 
-        results.push(...commonSuggestions);
+      results.push(...matchingCategories);
 
-      } catch (error) {
-        console.error('Error fetching suggestions:', error);
-      }
+      // 3. Sugerencias comunes
+      const commonSuggestions = [
+        'restaurantes', 'comida', 'pizza', 'tacos', 'hamburguesas',
+        'café', 'panadería', 'postres', 'mariscos', 'antojitos',
+        'ferretería', 'construcción', 'pintura', 'herramientas',
+        'farmacia', 'medicina', 'doctor', 'dentista', 'laboratorio',
+        'ropa', 'zapatos', 'boutique', 'accesorios', 'joyería',
+        'electrónica', 'celulares', 'computadoras', 'reparación',
+        'carnicería', 'verduras', 'frutas', 'abarrotes', 'supermercado',
+        'papelería', 'librería', 'imprenta', 'copias',
+        'belleza', 'salón', 'spa', 'uñas', 'barbería',
+        'gimnasio', 'deportes', 'fitness',
+        'mecánico', 'taller', 'llantas', 'refacciones',
+        'muebles', 'decoración', 'hogar',
+        'óptica', 'lentes',
+        'veterinaria', 'mascotas',
+        'floristería', 'flores',
+        'fotografía', 'estudio',
+      ].filter(s =>
+        s.includes(term) &&
+        !results.some(r => r.name.toLowerCase() === s) &&
+        !matchingBusinesses.some(b => b.name.toLowerCase().includes(s))
+      ).slice(0, 3)
+      .map(s => ({
+        type: 'suggestion' as const,
+        name: s
+      }));
+
+      results.push(...commonSuggestions);
 
       setIsLoading(false);
       setSuggestions(results.slice(0, 8));
     };
 
     const debounceTimer = setTimeout(fetchSuggestions, 300);
-    return () => clearTimeout(debounceTimer);
+    return () => {
+      clearTimeout(debounceTimer);
+      controller.abort();
+    };
   }, [searchTerm, categories]);
 
   return { suggestions, isLoading };

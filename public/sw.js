@@ -1,13 +1,10 @@
-// Service Worker - Version 1.0.2 (authenticated navigation is network-only)
-const CACHE_VERSION = "directorio-v1.0.2";
+// Service Worker - Version 1.0.3
+const CACHE_VERSION = "directorio-v1.0.3";
 const CACHE_STATIC = `${CACHE_VERSION}-static`;
 const CACHE_DYNAMIC = `${CACHE_VERSION}-dynamic`;
 const CACHE_IMAGES = `${CACHE_VERSION}-images`;
 
 const STATIC_ASSETS = [
-  "/",
-  "/negocios",
-  "/favoritos",
   "/para-negocios",
   "/offline",
   "/manifest.json",
@@ -31,16 +28,14 @@ self.addEventListener("activate", (event) => {
     caches.keys().then((keyList) =>
       Promise.all(
         keyList.map((key) => {
-          if (key !== CACHE_STATIC && key !== CACHE_DYNAMIC && key !== CACHE_IMAGES) {
+          if (key.startsWith("directorio-") && key !== CACHE_STATIC && key !== CACHE_DYNAMIC && key !== CACHE_IMAGES) {
             return caches.delete(key);
           }
           return Promise.resolve(false);
         })
       )
-    )
+    ).then(() => self.clients.claim())
   );
-
-  return self.clients.claim();
 });
 
 function getCacheStrategy(url) {
@@ -140,6 +135,15 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (request.method !== "GET") {
+    return;
+  }
+
+  if (url.origin === location.origin && (url.pathname === "/" || url.pathname === "/negocios" ||
+      url.pathname.startsWith("/negocios/") || url.pathname === "/negocios-algolia" ||
+      url.pathname === "/favoritos")) {
+    if (request.mode === "navigate") {
+      event.respondWith(fetch(request, { cache: "no-store" }).catch(() => caches.match("/offline")));
+    }
     return;
   }
 

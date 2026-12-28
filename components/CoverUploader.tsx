@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-import { auth } from '../firebaseConfig';
+import { updateBusinessImage } from '../lib/businessMediaClient';
 
 type Props = {
   businessId: string;
@@ -21,156 +21,32 @@ export default function CoverUploader({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (file.size > 10 * 1024 * 1024) {
-      setError('La imagen de portada no debe superar 10 MB.');
-      return;
-    }
-
-    const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
-    if (!validTypes.includes(file.type)) {
-      setError('Solo se permiten imagenes JPG, PNG o WebP.');
-      return;
-    }
-
+  async function changeCover(image: File | { url: string; publicId: string }) {
     setError(null);
     setSuccess(null);
     setUploading(true);
-
     try {
-      if (coverPublicId) {
-        const user = auth.currentUser;
-        if (user) {
-          const token = await user.getIdToken();
-          await fetch('/api/cloudinary/delete', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({ publicId: coverPublicId }),
-          });
-        }
-      }
-
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('upload_preset', 'unsigned');
-      formData.append('folder', `businesses/${businessId}/cover`);
-
-      const cloudinaryResponse = await fetch(
-        'https://api.cloudinary.com/v1_1/ddz9ez9wp/image/upload',
-        {
-          method: 'POST',
-          body: formData,
-        }
-      );
-
-      if (!cloudinaryResponse.ok) {
-        throw new Error('Error al subir la imagen de portada a Cloudinary.');
-      }
-
-      const cloudinaryData = await cloudinaryResponse.json();
-      const newCoverUrl = cloudinaryData.secure_url;
-      const newCoverPublicId = cloudinaryData.public_id;
-
-      const user = auth.currentUser;
-      if (!user) {
-        throw new Error('Debes iniciar sesion.');
-      }
-
-      const token = await user.getIdToken();
-      const updateResponse = await fetch('/api/businesses/update', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          businessId,
-          updates: {
-            coverUrl: newCoverUrl,
-            coverPublicId: newCoverPublicId,
-          },
-        }),
-      });
-
-      if (!updateResponse.ok) {
-        const errorData = await updateResponse.json();
-        throw new Error(errorData.error || 'Error al guardar la portada.');
-      }
-
-      onChange(newCoverUrl, newCoverPublicId);
-      setSuccess('Portada actualizada exitosamente.');
-    } catch (err: any) {
-      console.error('Error uploading cover:', err);
-      setError(err?.message || 'Error al subir la portada.');
+      const result = await updateBusinessImage(businessId, 'cover', image);
+      onChange(result.image?.url ?? null, result.image?.publicId ?? null);
+      setSuccess(result.cleanupPending ? 'Cambio guardado. Quedó pendiente limpiar el archivo anterior.' : 'Portada actualizada.');
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'No se pudo actualizar la portada.');
     } finally {
       setUploading(false);
     }
-  };
+  }
 
-  const handleRemoveCover = async () => {
-    if (!coverPublicId) return;
+  function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (file) void changeCover(file);
+  }
 
-    const confirmed = window.confirm('Estas seguro de eliminar la imagen de portada?');
-    if (!confirmed) return;
-
-    setUploading(true);
-    setError(null);
-    setSuccess(null);
-
-    try {
-      const user = auth.currentUser;
-      if (user) {
-        const token = await user.getIdToken();
-        await fetch('/api/cloudinary/delete', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ publicId: coverPublicId }),
-        });
-      }
-
-      const user2 = auth.currentUser;
-      if (!user2) {
-        throw new Error('Debes iniciar sesion.');
-      }
-
-      const token = await user2.getIdToken();
-      const updateResponse = await fetch('/api/businesses/update', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          businessId,
-          updates: {
-            coverUrl: null,
-            coverPublicId: null,
-          },
-        }),
-      });
-
-      if (!updateResponse.ok) {
-        throw new Error('Error al eliminar la portada.');
-      }
-
-      onChange(null, null);
-      setSuccess('Portada eliminada exitosamente.');
-    } catch (err: any) {
-      console.error('Error removing cover:', err);
-      setError(err?.message || 'Error al eliminar la portada.');
-    } finally {
-      setUploading(false);
+  function handleRemoveCover() {
+    if (coverUrl && window.confirm('¿Eliminar la portada?')) {
+      void changeCover({ url: coverUrl, publicId: coverPublicId ?? '' });
     }
-  };
+  }
 
   return (
     <div className="overflow-hidden rounded-2xl border border-purple-200 bg-gradient-to-br from-purple-50 via-white to-pink-50 p-4 shadow-sm sm:p-6">
@@ -200,7 +76,7 @@ export default function CoverUploader({
             <input
               id="cover-upload"
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/jpg"
+              accept="image/jpeg,image/png,image/webp"
               onChange={handleFileChange}
               disabled={uploading}
               className="hidden"
@@ -222,7 +98,7 @@ export default function CoverUploader({
             <p className="text-sm font-semibold text-gray-900">Recomendaciones de imagen</p>
             <p className="mt-2 break-words text-sm leading-relaxed text-gray-600">
               Usa una portada horizontal para que tu negocio se vea mejor en el perfil.
-              Recomendado: 1200 x 400 px, proporcion 3:1, maximo 10 MB.
+              Recomendado: 1200 x 400 px, proporcion 3:1, máximo 4 MB.
             </p>
             <p className="mt-2 text-xs font-medium uppercase tracking-[0.18em] text-purple-700">
               Formatos permitidos: JPG, PNG y WebP
@@ -230,13 +106,13 @@ export default function CoverUploader({
           </div>
 
           {error && (
-            <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
               {error}
             </p>
           )}
 
           {success && (
-            <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+            <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
               {success}
             </p>
           )}

@@ -385,10 +385,7 @@ function toPreviewMap(businesses: Array<Business | BusinessPreview>): Map<string
   const entries: Array<[string, BusinessPreview]> = [];
 
   for (const business of businesses) {
-    const preview =
-      "ownerEmail" in business
-        ? pickBusinessPreview(business as Business)
-        : (business as BusinessPreview);
+    const preview = pickBusinessPreview(business);
 
     if (!preview.id) continue;
     entries.push([preview.id, preview]);

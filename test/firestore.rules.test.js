@@ -68,7 +68,7 @@ runner("Firestore security rules for /businesses", () => {
     await assertFails(ref.delete());
   });
 
-  it("allows public reads for visible businesses with or without ownerId", async () => {
+  it("keeps full documents private even after a business is published", async () => {
     await seedBusiness(testEnv, {
       id: "biz-public-ownerless",
       businessName: "Alta asistida publica",
@@ -81,25 +81,26 @@ runner("Firestore security rules for /businesses", () => {
       id: "biz-public-owned",
       businessName: "Negocio publico",
       ownerId: "owner-1",
+      ownerEmail: "private@example.test",
       businessStatus: "published",
       adminStatus: "active",
       visibility: "published",
       isActive: true,
     });
 
-    const context = testEnv.unauthenticatedContext();
-    const collection = context.firestore().collection("businesses");
-    await assertSucceeds(collection.doc("biz-public-ownerless").get());
-    await assertSucceeds(collection.doc("biz-public-owned").get());
-    await assertSucceeds(
-      collection
-        .where("businessStatus", "==", "published")
-        .where("adminStatus", "==", "active")
-        .where("visibility", "==", "published")
-        .where("isActive", "==", true)
-        .limit(100)
-        .get()
-    );
+    for (const context of [testEnv.unauthenticatedContext(), testEnv.authenticatedContext("other")]) {
+      const collection = context.firestore().collection("businesses");
+      await assertFails(collection.doc("biz-public-ownerless").get());
+      await assertFails(collection.doc("biz-public-owned").get());
+      await assertFails(collection.where("businessStatus", "==", "published").limit(100).get());
+    }
+
+    const owner = testEnv.authenticatedContext("owner-1").firestore().collection("businesses");
+    await assertSucceeds(owner.doc("biz-public-owned").get());
+    await assertFails(owner.doc("biz-public-ownerless").get());
+    const admin = testEnv.authenticatedContext("admin", { admin: true }).firestore().collection("businesses");
+    await assertSucceeds(admin.doc("biz-public-ownerless").get());
+    await assertSucceeds(admin.doc("biz-public-owned").get());
   });
 
   it("denies public reads for draft, archived, hidden, and inactive businesses", async () => {
@@ -509,6 +510,7 @@ runner("Firestore security rules for /businesses", () => {
     ["isActive", true],
     ["plan", "sponsor"],
     ["applicationStatus", "approved"],
+    ["managedImageIds", ["example-managed-id"]],
   ])("denies reserved field %s during owner create", async (field, value) => {
     const userContext = testEnv.authenticatedContext("creator-uid", {
       email: "creator@example.com",
@@ -525,6 +527,20 @@ runner("Firestore security rules for /businesses", () => {
         [field]: value,
       })
     );
+  });
+
+  it("keeps managed image provenance server-only even for a draft owner", async () => {
+    await seedBusiness(testEnv, {
+      id: "managed-image-business",
+      businessName: "Negocio con imágenes",
+      ownerId: "media-owner",
+      businessStatus: "draft",
+      managedImageIds: ["current-managed-id"],
+    });
+    const owner = testEnv.authenticatedContext("media-owner").firestore();
+    const ref = owner.collection("businesses").doc("managed-image-business");
+    await assertSucceeds(ref.update({ description: "Descripción actualizada" }));
+    await assertFails(ref.update({ managedImageIds: ["different-managed-id"] }));
   });
 
   it("blocks owners from enabling featured on their business", async () => {

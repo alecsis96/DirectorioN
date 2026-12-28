@@ -5,6 +5,7 @@ type RequestLike = Pick<Request, 'headers'> | NextRequest;
 interface RateLimitConfig {
   interval: number; // milliseconds
   uniqueTokenPerInterval: number; // max requests per interval
+  scope?: string;
 }
 
 interface TokenBucket {
@@ -29,7 +30,8 @@ export function appRateLimit(
 ) {
   return {
     check: (req: RequestLike, limit: number = config.uniqueTokenPerInterval) => {
-      const identifier = getClientIdentifier(req);
+      const client = getClientIdentifier(req);
+      const identifier = config.scope ? `${config.scope}:${client}` : client;
       const now = Date.now();
       let tokenBucket = rateLimitMap.get(identifier);
 

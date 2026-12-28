@@ -106,7 +106,7 @@ export function buildCampaignWhatsAppMessage(campaign: Pick<CampaignHero, "title
 }
 
 export function resolveBusinessHeroCampaign(business: Business | BusinessPreview): CampaignHero | null {
-  const preview = "ownerEmail" in business ? pickBusinessPreview(business as Business) : (business as BusinessPreview);
+  const preview = pickBusinessPreview(business);
   const campaign = resolveBusinessCampaign(business, "hero");
 
   if (!campaign) return null;
