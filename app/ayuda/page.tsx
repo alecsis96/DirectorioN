@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ArrowRight, ChevronDown, FilePlus2, Mail, Store } from 'lucide-react';
 
 export const metadata = {
   title: 'Ayuda | YajaGon',
@@ -32,46 +33,75 @@ const faqs = [
   },
 ];
 
-const links = [
-  { href: '/registro-negocio', title: 'Registrar mi negocio gratis', description: 'Envía los datos básicos de tu negocio.' },
-  { href: '/alta-asistida', title: 'Servicios para comercios', description: 'Consulta cómo solicitar una cotización.' },
-  { href: '/negocios', title: 'Explorar negocios', description: 'Busca comercios del directorio.' },
+const actions = [
+  { href: '/registro-negocio', icon: FilePlus2, label: 'Registrar mi negocio gratis', detail: 'Envía los datos básicos para solicitar tu ficha.' },
+  { href: '/mis-negocios', icon: Store, label: 'Gestionar mi ficha', detail: 'Consulta tus negocios y actualiza sus datos.' },
+  { href: '#contacto', icon: Mail, label: 'Consultar una solicitud', detail: 'Escríbenos con el folio que recibiste.' },
 ];
+
+const focus = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8a351c]';
 
 export default function AyudaPage() {
   return (
-    <main className="min-h-screen bg-slate-50 px-4 pb-24 pt-10 text-slate-900 sm:px-6 sm:pt-14">
-      <div className="mx-auto max-w-4xl">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Ayuda de YajaGon</h1>
-        <p className="mt-3 max-w-xl leading-relaxed text-slate-600">
-          Resuelve dudas sobre tu solicitud, tu ficha o el directorio.
-        </p>
-        <div className="mt-7 grid gap-3 sm:grid-cols-3">
-          {links.map((link) => (
-            <Link key={link.href} href={link.href} className="rounded-xl border border-slate-200 bg-white p-4 hover:border-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2">
-              <span className="block font-semibold">{link.title}</span>
-              <span className="mt-1 block text-sm text-slate-600">{link.description}</span>
-            </Link>
-          ))}
+    <main className="min-h-screen bg-[#f8f5ee] px-4 pb-24 pt-5 text-[#142b3e] sm:px-8 sm:pt-10">
+      <div className="mx-auto max-w-6xl">
+        <header className="rounded-[2rem] bg-[#162f40] px-6 py-8 text-white sm:px-12 sm:py-12">
+          <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Ayuda de YajaGon</h1>
+          <p className="mt-3 max-w-xl leading-relaxed text-slate-200">
+            Registra tu negocio gratis, consulta tu solicitud o encuentra cómo editar tu ficha.
+          </p>
+        </header>
+
+        <div className="mt-6 grid items-start gap-7 lg:grid-cols-[0.8fr_1.2fr] lg:gap-9">
+          <div className="space-y-5">
+            <nav aria-labelledby="help-actions" className="overflow-hidden rounded-2xl border border-[#ded8cc] bg-[#fffdf9]">
+              <h2 id="help-actions" className="border-b border-[#e9e1d5] px-5 py-4 text-lg font-bold">¿Qué necesitas hacer?</h2>
+              <ul className="divide-y divide-[#e9e1d5] px-2">
+                {actions.map(({ href, icon: Icon, label, detail }) => (
+                  <li key={href}>
+                    <Link href={href} className={`group my-1 flex min-h-16 items-center gap-3 rounded-lg px-3 py-3 hover:bg-[#f4e8dd] ${focus}`}>
+                      <span className="shrink-0 rounded-lg bg-[#e1eed7] p-2.5 text-[#315b2e]"><Icon size={19} aria-hidden="true" /></span>
+                      <span>
+                        <span className="block font-semibold">{label}</span>
+                        <span className="mt-0.5 block text-sm text-slate-700">{detail}</span>
+                      </span>
+                      <ArrowRight className="ml-auto shrink-0 text-[#8a351c]" size={17} aria-hidden="true" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+
+            <section id="contacto" aria-labelledby="help-contact" className="scroll-mt-24 rounded-2xl border border-[#e6d4c3] bg-[#f4e8dd] p-5">
+              <h2 id="help-contact" className="text-lg font-bold">Contactar a soporte</h2>
+              <p className="mt-2 text-sm leading-relaxed text-slate-700">
+                Si nos escribes por una ficha o solicitud, incluye el nombre del negocio y el folio, si lo tienes.
+              </p>
+              <a href="mailto:al36xiz@gmail.com" className={`mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#162f40] px-4 font-semibold text-white hover:bg-[#214458] ${focus}`}>
+                <Mail size={17} aria-hidden="true" /> Escribir por correo
+              </a>
+            </section>
+          </div>
+
+          <section aria-labelledby="help-faq" className="rounded-2xl border border-[#ded8cc] bg-[#fffdf9] px-5 pt-5 sm:px-7 sm:pt-6">
+            <h2 id="help-faq" className="text-2xl font-bold tracking-tight">Preguntas frecuentes</h2>
+            <div className="mt-3 divide-y divide-[#e9e1d5]">
+              {faqs.map(({ question, answer }) => (
+                <details key={question} className="group">
+                  <summary className={`flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-md py-3 font-semibold [&::-webkit-details-marker]:hidden ${focus}`}>
+                    {question}
+                    <ChevronDown size={19} aria-hidden="true" className="shrink-0 text-[#8a351c] group-open:rotate-180" />
+                  </summary>
+                  <p className="pb-4 pr-4 leading-relaxed text-slate-700">{answer}</p>
+                </details>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-x-5 gap-y-1 border-t border-[#e9e1d5] py-3">
+              <Link className={`inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 ${focus}`} href="/alta-asistida">Servicios para comercios</Link>
+              <Link className={`inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 ${focus}`} href="/negocios">Explorar negocios</Link>
+            </div>
+          </section>
         </div>
-        <section aria-labelledby="help-faq" className="mt-10 rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
-          <h2 id="help-faq" className="text-xl font-semibold">Preguntas frecuentes</h2>
-          <dl className="mt-2 divide-y divide-slate-200">
-            {faqs.map(({ question, answer }) => (
-              <div key={question} className="py-4">
-                <dt className="font-semibold">{question}</dt>
-                <dd className="mt-1 leading-relaxed text-slate-600">{answer}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-        <section aria-labelledby="help-contact" className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
-          <h2 id="help-contact" className="text-xl font-semibold">Contactar a soporte</h2>
-          <p className="mt-2 text-slate-600">Si nos escribes por un negocio o una solicitud, incluye su nombre y el folio, si lo tienes.</p>
-          <a href="mailto:al36xiz@gmail.com" className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-slate-900 px-4 font-semibold text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2">
-            Escribir por correo
-          </a>
-        </section>
       </div>
     </main>
   );
