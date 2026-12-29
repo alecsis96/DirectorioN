@@ -454,20 +454,9 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // ============== NOTIFICATIONS (logs de notificaciones WhatsApp) ==============
-    // Usado por el sistema de notificaciones para idempotencia
+    // WhatsApp delivery logs and idempotency state. Admin SDK only.
     match /notifications/{notificationId} {
-      // Solo admins y el sistema pueden leer
-      allow read: if isAdmin() || isSignedIn();
-      
-      // Solo el sistema puede crear logs (server-side)
-      allow create: if isSignedIn();
-      
-      // Solo el sistema puede actualizar logs
-      allow update: if isSignedIn();
-      
-      // Solo admins pueden eliminar
-      allow delete: if isAdmin();
+      allow read, write: if false;
     }
 
     // ============== WAITLIST (Lista de espera para planes) ==============

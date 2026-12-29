@@ -195,6 +195,36 @@ runner("Firestore security rules for /businesses", () => {
     await assertFails(adminLegacy.set({ businessId: "business-1", userId: "admin-uid" }));
   });
 
+  it("keeps notification delivery logs server-only", async () => {
+    const collection = "notifications";
+    const existingId = "business-a_wizard_complete";
+    const entry = { businessId: "business-a", type: "wizard_complete", status: "sent" };
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().collection(collection).doc(existingId).set(entry);
+    });
+
+    for (const context of [
+      testEnv.unauthenticatedContext(),
+      testEnv.authenticatedContext("merchant-a"),
+      testEnv.authenticatedContext("merchant-b"),
+      testEnv.authenticatedContext("admin", { admin: true }),
+    ]) {
+      const logs = context.firestore().collection(collection);
+      const existing = logs.doc(existingId);
+      await assertFails(existing.get());
+      await assertFails(logs.limit(1).get());
+      await assertFails(logs.doc("new-log").set(entry));
+      await assertFails(existing.update({ status: "failed" }));
+      await assertFails(existing.delete());
+    }
+
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const existing = context.firestore().collection(collection).doc(existingId);
+      await assertSucceeds(existing.get());
+      await assertSucceeds(existing.update({ status: "failed" }));
+    });
+  });
+
   it("keeps public intake idempotency and rate-limit state server-only", async () => {
     const contexts = [
       testEnv.unauthenticatedContext(),
