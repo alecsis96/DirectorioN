@@ -10,7 +10,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { ArrowLeft, Flag, MapPin, Maximize2, MoreVertical } from "lucide-react";
+import { ArrowLeft, Flag, MapPin, MoreVertical } from "lucide-react";
 import { FaMotorcycle } from "react-icons/fa";
 
 import dynamic from "next/dynamic";
@@ -646,7 +646,7 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
   const descriptionSnippet = description.slice(0, 160).replace(/\s+\S*$/, "").trimEnd();
   const hasLongDescription = directoryPage && description.length > 160;
   const detailSectionClass = directoryPage
-    ? "border-b border-slate-200 px-4 py-4 last:border-b-0"
+    ? "border-t border-slate-200 py-4"
     : "bg-white border border-gray-200 rounded-2xl shadow-sm p-4";
 
   const goBackToDirectory = () => {
@@ -812,19 +812,17 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
       )}
 
       {/* CONTENT SECTION - Padded business info */}
-      <div className={directoryPage ? "space-y-5 px-4 pb-6 pt-2" : "space-y-6 px-4 py-6"}>
+      <div className={directoryPage ? "px-4 pb-4 sm:px-6" : "space-y-6 px-4 py-6"}>
         {/* HEADER CONTENT - Información Principal */}
-        <section className={`relative rounded-2xl overflow-hidden ${currentTheme.wrapper} ${
-          plan === 'sponsor' || plan === 'featured'
-            ? 'shadow-xl' 
-            : 'shadow-sm'
-        }`}>
+        <section className={directoryPage
+          ? "relative"
+          : `relative overflow-hidden rounded-2xl ${currentTheme.wrapper} ${plan === 'free' ? 'shadow-sm' : 'shadow-xl'}`}>
         {/* Efecto de brillo para premium */}
         {(plan === 'sponsor' || plan === 'featured') && (
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white to-transparent opacity-10 pointer-events-none" />
         )}
 
-        <div className="px-4 py-5 relative z-10">
+        <div className={directoryPage ? "relative z-10 pb-3 pt-4" : "relative z-10 px-4 py-5"}>
           {/* NUEVO HEADER MEJORADO */}
           <div className="mb-3 flex min-w-0 items-start gap-3">
             <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
@@ -1074,7 +1072,9 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
           )}
 
           {/* Información adicional (dirección, horarios) */}
-          <div id="como-llegar-section" className="mt-6 scroll-mt-24 space-y-3 border-t border-gray-100 pt-4 text-sm text-gray-700">
+          <div id="como-llegar-section" className={directoryPage
+            ? "mt-4 scroll-mt-24 space-y-2 border-t border-slate-200 pt-3 text-sm text-slate-700"
+            : "mt-6 scroll-mt-24 space-y-3 border-t border-gray-100 pt-4 text-sm text-gray-700"}>
             {business.address && (
               <div className="flex items-start gap-2">
                 <svg className="w-5 h-5 text-gray-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1130,7 +1130,7 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
         />
       )}
 
-      <div className={directoryPage ? "rounded-xl border border-slate-200 bg-white" : "contents"}>
+      <div className={directoryPage ? undefined : "contents"}>
       {(!directoryPage || description) && (
         <section id="descripcion-section" className={detailSectionClass}>
           <h2 className="dir-brand-text mb-2 text-lg font-bold">{directoryPage ? "Acerca del negocio" : "Descripción"}</h2>
@@ -1149,7 +1149,18 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
 
       {(!directoryPage || (allGalleryImages.length > 0 && !dataSaverEnabled)) && (
       <section id="galeria-section" className={detailSectionClass}>
-        <h2 className="dir-brand-text mb-3 text-lg font-bold">{directoryPage ? "Galería" : "📷 Galería de Fotos"}</h2>
+        <div className={directoryPage ? "mb-2 flex items-center justify-between gap-2" : "mb-3"}>
+          <h2 className="dir-brand-text text-lg font-bold">{directoryPage ? "Fotos" : "📷 Galería de Fotos"}</h2>
+          {directoryPage && allGalleryImages.length > 3 && (
+            <button type="button" onClick={() => {
+              setCurrentImageIndex(0);
+              setShowGalleryModal(true);
+              trackDetailInteraction('gallery_expanded');
+            }} className="dir-focusable min-h-11 rounded px-1 text-sm font-semibold text-[#0f6b60]">
+              Ver todas ({allGalleryImages.length})
+            </button>
+          )}
+        </div>
         
         {/* Plan FREE: Galería bloqueada con mensaje motivacional */}
         {!directoryPage && plan === 'free' && 'galleryBlockTitle' in detailTokens && detailTokens.showGalleryBlock ? (
@@ -1198,9 +1209,10 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
                   ({allGalleryImages.length} {allGalleryImages.length === 1 ? 'foto' : 'fotos'})
                 </span>
               </div>}
-              <div className={directoryPage && allGalleryImages.length === 1
-                ? "mx-auto max-w-56" : "grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4"}>
-                {(showAllGalleryImages ? allGalleryImages : allGalleryImages.slice(0, 2)).map((imageUrl, index) => (
+              <div className={directoryPage
+                ? "grid max-w-sm grid-cols-3 gap-2"
+                : "grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4"}>
+                {(directoryPage ? allGalleryImages.slice(0, 3) : showAllGalleryImages ? allGalleryImages : allGalleryImages.slice(0, 2)).map((imageUrl, index) => (
                   <button
                     key={index}
                     onClick={() => {
@@ -1210,7 +1222,7 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
                     }}
                     aria-label={`Ampliar foto ${index + 1} de ${business.name}`}
                     className={directoryPage
-                      ? "dir-focusable relative block w-full overflow-hidden rounded-lg bg-slate-50"
+                      ? "dir-focusable aspect-square w-full overflow-hidden rounded-md border border-slate-200 bg-slate-50"
                       : "group relative aspect-square cursor-pointer overflow-hidden rounded-lg bg-gray-100 transition-all hover:ring-2 hover:ring-blue-500"}
                   >
                     <img
@@ -1218,14 +1230,10 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
                       alt={`${business.name} - foto ${index + 1}`}
                       loading="lazy"
                       className={directoryPage
-                        ? "mx-auto max-h-52 w-full object-contain"
+                        ? "h-full w-full object-contain"
                         : "h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"}
                     />
-                    {directoryPage ? (
-                      <span className="absolute right-2 top-2 rounded-md bg-slate-900/75 p-1.5 text-white">
-                        <Maximize2 size={15} aria-hidden="true" />
-                      </span>
-                    ) : <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors duration-300 flex items-center justify-center">
+                    {!directoryPage && <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors duration-300 flex items-center justify-center">
                       <svg className="w-8 h-8 text-white opacity-0 group-hover:opacity-100 transition-opacity" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7" />
                       </svg>
@@ -1235,7 +1243,7 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
               </div>
               
               {/* Botón Ver más / Ver menos */}
-              {allGalleryImages.length > 2 && (
+              {!directoryPage && allGalleryImages.length > 2 && (
                 <div className="mt-4 flex justify-center">
                   <button
                     onClick={() => {
@@ -1297,21 +1305,23 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
       )}
 
       <section id="resenas-section" className={detailSectionClass}>
-        <h2 className="dir-brand-text mb-2 text-lg font-bold">Reseñas</h2>
-        {errorMsg && <p role="alert" className="mb-3 text-sm font-semibold text-red-700">{errorMsg}</p>}
-        {directoryPage && reviews.length === 0 && (
-          <p className="mb-3 text-sm text-slate-600">Aún no hay reseñas.</p>
-        )}
-
+        <div className={directoryPage ? "mb-2 flex flex-wrap items-center justify-between gap-x-3" : undefined}>
+          <h2 className={directoryPage ? "dir-brand-text text-lg font-bold" : "dir-brand-text mb-2 text-lg font-bold"}>Reseñas</h2>
         {directoryPage && !isOwnedBySession && (!showReviewForm || !user) && (
           <button type="button"
-            className="dir-secondary-action dir-focusable mb-3 inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold"
+            className="dir-focusable inline-flex min-h-11 items-center rounded px-1 text-sm font-semibold text-[#0f6b60]"
             onClick={async () => {
               setShowReviewForm(true);
               if (!user) await handleSignIn();
             }}>
             Escribir reseña
           </button>
+        )}
+
+        </div>
+        {errorMsg && <p role="alert" className="mb-3 text-sm font-semibold text-red-700">{errorMsg}</p>}
+        {directoryPage && reviews.length === 0 && (
+          <p className="mb-3 text-sm text-slate-600">Aún no hay reseñas.</p>
         )}
 
         {!directoryPage && !user && (

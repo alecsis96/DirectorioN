@@ -16,7 +16,7 @@ export default function OnDemandBusinessMap({ business, apiKey, externalHref, di
       <details className="group" onToggle={(event) => {
         if (event.currentTarget.open) setShowMap(true);
       }}>
-        <summary className="dir-focusable flex min-h-11 w-fit cursor-pointer list-none items-center rounded text-sm font-semibold text-[#0f6b60] underline underline-offset-4 [&::-webkit-details-marker]:hidden">
+        <summary className="dir-focusable flex min-h-11 w-fit cursor-pointer list-none items-center rounded text-sm font-semibold text-[#0f6b60] hover:underline underline-offset-4 [&::-webkit-details-marker]:hidden">
           <span className="group-open:hidden">Ver mapa en esta página</span>
           <span className="hidden group-open:inline">Ocultar mapa</span>
         </summary>
