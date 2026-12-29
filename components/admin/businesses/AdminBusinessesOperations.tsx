@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import { auth } from '../../../firebaseConfig';
 import { normalizeFacebookPageUrl } from '../../../lib/facebookPublicLink';
 
+import type { AdminBusinessOrigin } from '../../../lib/adminBusinessOrigin';
 import { normalizeWhatsAppRecipient } from '../../../lib/adminApplicationContact';
 
 export type AdminBusinessRecord = {
@@ -15,10 +16,22 @@ export type AdminBusinessRecord = {
   adminStatus: string | null; submittedAt: string | null; updatedAt?: string | null; createdAt?: string | null; reviewSubmittedAt?: string | null;
   hasOwner?: boolean; responsiblePhone?: string | null;
   commercialPhone?: string | null; commercialWhatsapp?: string | null;
+  origin?: AdminBusinessOrigin; fromMapsSearch?: boolean;
   reviewChangesRequest?: { status: 'pending' | 'resolved'; message: string; requestedAt?: string | null; reviewVersion?: number | null } | null;
 };
 type Filter = 'in_review' | 'published' | 'draft' | 'paused' | 'all';
 const FILTERS: Array<[Filter, string]> = [['in_review', 'En revisión'], ['published', 'Publicados'], ['draft', 'Borradores'], ['paused', 'Pausados'], ['all', 'Todos']];
+
+const ORIGIN_LABELS: Record<AdminBusinessOrigin, string> = {
+  imported: 'Importados',
+  application: 'Altas solicitadas',
+  assisted: 'Altas asistidas',
+  unknown: 'Origen sin registrar',
+};
+
+function isOrigin(value: string | null): value is AdminBusinessOrigin {
+  return value !== null && Object.hasOwn(ORIGIN_LABELS, value);
+}
 
 function statusLabel(business: AdminBusinessRecord) {
   if (business.businessStatus === 'in_review') return 'En revisión';
@@ -85,8 +98,13 @@ function draftPermissionContact(business: AdminBusinessRecord) {
 }
 
 export default function AdminBusinessesOperations({ businesses }: { businesses: AdminBusinessRecord[] }) {
-  const requested = useSearchParams()?.get('status') || null;
-  const requestedBusinessId = useSearchParams()?.get('businessId') || null;
+  const params = useSearchParams();
+  const requested = params?.get('status') ?? null;
+  const requestedBusinessId = params?.get('businessId') ?? null;
+  const requestedOrigin = params?.get('origin') ?? null;
+  const [origin, setOrigin] = useState<AdminBusinessOrigin | 'all'>(
+    !requestedBusinessId && isOrigin(requestedOrigin) ? requestedOrigin : 'all',
+  );
   const [filter, setFilter] = useState<Filter>(requestedBusinessId ? 'all' : FILTERS.some(([id]) => id === requested) ? requested as Filter : 'in_review');
   const [items, setItems] = useState(businesses);
   const [search, setSearch] = useState('');
@@ -97,20 +115,24 @@ export default function AdminBusinessesOperations({ businesses }: { businesses: 
   const [changesError, setChangesError] = useState('');
   const [changesResult, setChangesResult] = useState<{ business: AdminBusinessRecord; email: 'sent' | 'skipped' | 'failed'; whatsapp: string | null } | null>(null);
   const [reminderResult, setReminderResult] = useState<{ business: AdminBusinessRecord; kind: 'draft' | 'corrections'; email: 'sent' | 'skipped' | 'failed'; whatsapp: string | null } | null>(null);
+  const businessesByOrigin = useMemo(
+    () => origin === 'all' ? items : items.filter((business) => (business.origin ?? 'unknown') === origin),
+    [items, origin],
+  );
   const counts = useMemo(() => ({
-    in_review: items.filter(business => business.businessStatus === 'in_review').length,
-    published: items.filter(business => business.businessStatus === 'published' && !isPaused(business)).length,
-    draft: items.filter(business => business.businessStatus === 'draft').length,
-    paused: items.filter(isPaused).length, all: items.length,
-  }), [items]);
+    in_review: businessesByOrigin.filter(business => business.businessStatus === 'in_review').length,
+    published: businessesByOrigin.filter(business => business.businessStatus === 'published' && !isPaused(business)).length,
+    draft: businessesByOrigin.filter(business => business.businessStatus === 'draft').length,
+    paused: businessesByOrigin.filter(isPaused).length, all: businessesByOrigin.length,
+  }), [businessesByOrigin]);
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return items.filter(business => {
+    return businessesByOrigin.filter(business => {
       const matchesState = filter === 'all' || (filter === 'paused' ? isPaused(business) : filter === 'published' ? business.businessStatus === 'published' && !isPaused(business) : business.businessStatus === filter);
       const matchesRequestedBusiness = !requestedBusinessId || business.id === requestedBusinessId;
       return matchesRequestedBusiness && matchesState && (!query || [business.name, business.category, business.contact].some(value => value?.toLowerCase().includes(query)));
     });
-  }, [filter, items, requestedBusinessId, search]);
+  }, [filter, businessesByOrigin, requestedBusinessId, search]);
 
   async function review(business: AdminBusinessRecord, action: 'approve' | 'request_changes', notes?: string) {
     const user = auth.currentUser;
@@ -181,6 +203,14 @@ export default function AdminBusinessesOperations({ businesses }: { businesses: 
   return <div className="space-y-5">
     <header><p className="text-xs font-semibold uppercase tracking-wider text-gray-500">Operación</p><h1 className="mt-1 text-2xl font-bold text-gray-900 sm:text-3xl">Negocios</h1><p className="mt-1 text-sm text-gray-600">Revisa, publica y administra negocios ya creados.</p></header>
     <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filtrar negocios">{FILTERS.map(([id, label]) => <button key={id} role="tab" aria-selected={filter === id} onClick={() => setFilter(id)} className={`rounded-xl px-3 py-2 text-sm font-semibold ${filter === id ? 'bg-emerald-600 text-white' : 'border bg-white text-gray-700'}`}>{label} <span aria-hidden="true">{counts[id]}</span></button>)}</div>
+    <label className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-700">
+      Origen
+      <select value={origin} onChange={({ target }) => setOrigin(isOrigin(target.value) ? target.value : 'all')}
+        className="min-h-11 rounded-xl border border-gray-300 bg-white px-3 text-sm">
+        <option value="all">Todos los orígenes</option>
+        {Object.entries(ORIGIN_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select>
+    </label>
     <label className="block max-w-xl"><span className="sr-only">Buscar negocios</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar por nombre, categoría o contacto" className="w-full rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-100" /></label>
     {filtered.length === 0 ? <p className="rounded-2xl border bg-white p-8 text-center text-gray-500">No hay negocios en esta vista.</p> : <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
       <div className="hidden grid-cols-[minmax(13rem,2fr)_minmax(9rem,1fr)_minmax(9rem,1fr)_minmax(10rem,1fr)_auto] gap-4 border-b bg-gray-50 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500 lg:grid"><span>Negocio</span><span>Situación</span><span>Categoría</span><span>Actividad</span><span>Acciones</span></div>
@@ -190,6 +220,10 @@ export default function AdminBusinessesOperations({ businesses }: { businesses: 
       return <article key={business.id} className="p-4 lg:grid lg:grid-cols-[minmax(13rem,2fr)_minmax(9rem,1fr)_minmax(9rem,1fr)_minmax(10rem,1fr)_auto] lg:items-center lg:gap-4">
         <div className="min-w-0">
           <h2 className="font-semibold text-gray-900">{business.name}</h2>
+          <p className="mt-1 text-xs font-medium text-slate-600">
+            {ORIGIN_LABELS[business.origin ?? 'unknown']}
+            {business.origin === 'imported' && business.fromMapsSearch ? ' · Selección de Maps' : ''}
+          </p>
           <p className="mt-1 text-xs text-gray-500 lg:hidden">{business.category || 'Sin categoría'} · {activityLabel(business)}</p>
           {draft && (
             <dl className="mt-2 space-y-1 break-words text-sm text-gray-700">

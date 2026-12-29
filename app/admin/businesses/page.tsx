@@ -2,6 +2,8 @@ import AdminBusinessesOperations, { type AdminBusinessRecord } from '../../../co
 import { getAdminFirestore } from '../../../lib/server/firebaseAdmin';
 import { requireAdminPage } from '../../../lib/server/adminPageAuthorization';
 
+import { getAdminBusinessOrigin } from '../../../lib/adminBusinessOrigin';
+
 export const dynamic = 'force-dynamic';
 
 function timestamp(value: any): string | null {
@@ -16,6 +18,8 @@ async function fetchBusinesses(): Promise<AdminBusinessRecord[]> {
     const data = doc.data();
     return {
       id: doc.id,
+      origin: getAdminBusinessOrigin(data),
+      fromMapsSearch: data.reviewGroup === 'maps_selection' || data.discoverySource === 'maps_search',
       name: data.businessName || data.name || 'Sin nombre',
       category: data.categoryName || data.category || null,
       contact: data.phone || data.WhatsApp || data.whatsapp || data.contactEmail || null,
