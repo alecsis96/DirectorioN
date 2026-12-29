@@ -8,7 +8,7 @@ import {
   AuthorizationError,
   extractBearerToken,
 } from './authorization';
-import { adminFailureDestination } from '../authRedirect';
+import { adminFailureDestination, safeInternalNext } from '../authRedirect';
 
 export async function requireAdminPage(nextPath = '/admin') {
   const [cookieStore, headerStore] = await Promise.all([cookies(), headers()]);
@@ -24,6 +24,9 @@ export async function requireAdminPage(nextPath = '/admin') {
     return await assertAdminSessionOrIdToken(token);
   } catch (error) {
     if (!(error instanceof AuthorizationError)) throw error;
-    redirect(adminFailureDestination(error.status, nextPath));
+    const requestedPath = safeInternalNext(headerStore.get('x-yajagon-admin-return'), '');
+    const pathname = requestedPath.split(/[?#]/, 1)[0];
+    const returnPath = pathname === '/admin' || pathname.startsWith('/admin/') ? requestedPath : nextPath;
+    redirect(adminFailureDestination(error.status, returnPath));
   }
 }
