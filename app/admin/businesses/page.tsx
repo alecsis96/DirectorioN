@@ -19,6 +19,8 @@ async function fetchBusinesses(): Promise<AdminBusinessRecord[]> {
       name: data.businessName || data.name || 'Sin nombre',
       category: data.categoryName || data.category || null,
       contact: data.phone || data.WhatsApp || data.whatsapp || data.contactEmail || null,
+      commercialPhone: typeof data.phone === 'string' ? data.phone : null,
+      commercialWhatsapp: typeof data.WhatsApp === 'string' ? data.WhatsApp : typeof data.whatsapp === 'string' ? data.whatsapp : null,
       Facebook: typeof data.Facebook === 'string' ? data.Facebook : typeof data.facebook === 'string' ? data.facebook : null,
       facebookPublicVerified: data.facebookPublicVerified === true,
       description: data.description || null,

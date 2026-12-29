@@ -6,12 +6,15 @@ import { useMemo, useState } from 'react';
 import { auth } from '../../../firebaseConfig';
 import { normalizeFacebookPageUrl } from '../../../lib/facebookPublicLink';
 
+import { normalizeWhatsAppRecipient } from '../../../lib/adminApplicationContact';
+
 export type AdminBusinessRecord = {
   id: string; name: string; category: string | null; contact?: string | null; description?: string | null;
   Facebook?: string | null; facebookPublicVerified?: boolean;
   location?: string | null; hours?: string | null; businessStatus: string; isActive: boolean;
   adminStatus: string | null; submittedAt: string | null; updatedAt?: string | null; createdAt?: string | null; reviewSubmittedAt?: string | null;
   hasOwner?: boolean; responsiblePhone?: string | null;
+  commercialPhone?: string | null; commercialWhatsapp?: string | null;
   reviewChangesRequest?: { status: 'pending' | 'resolved'; message: string; requestedAt?: string | null; reviewVersion?: number | null } | null;
 };
 type Filter = 'in_review' | 'published' | 'draft' | 'paused' | 'all';
@@ -49,7 +52,7 @@ function whatsappHref(business: AdminBusinessRecord, message: string) {
   const rawPhone = business.contact?.replace(/\D/g, '') || '';
   const phone = rawPhone.length === 10 ? `52${rawPhone}` : rawPhone;
   if (!/^\d{11,15}$/.test(phone)) return null;
-  const dashboardUrl = `${window.location.origin}/dashboard/${encodeURIComponent(business.id)}`;
+  const dashboardUrl = `${typeof window === 'undefined' ? 'https://www.yajagon.com' : window.location.origin}/dashboard/${encodeURIComponent(business.id)}`;
   const text = `Hola, revisamos tu negocio “${business.name}” en YajaGon.\n\nNecesitamos algunos ajustes antes de publicarlo:\n\n“${message}”\n\nPuedes realizar los cambios desde tu panel:\n${dashboardUrl}\n\nCuando termines, guarda los cambios y selecciona “Enviar a revisión”.`;
   return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
 }
@@ -57,12 +60,28 @@ function draftWhatsappHref(business: AdminBusinessRecord) {
   const rawPhone = business.responsiblePhone?.replace(/\D/g, '') || '';
   const phone = rawPhone.length === 10 ? `52${rawPhone}` : rawPhone;
   if (!/^\d{11,15}$/.test(phone)) return null;
-  const dashboardUrl = `${window.location.origin}/dashboard/${encodeURIComponent(business.id)}`;
+  const dashboardUrl = `${typeof window === 'undefined' ? 'https://www.yajagon.com' : window.location.origin}/dashboard/${encodeURIComponent(business.id)}`;
   const corrections = business.reviewChangesRequest?.status === 'pending';
   const text = corrections
     ? `Hola, revisamos tu negocio “${business.name}” en YajaGon.\n\nTodavía están pendientes estos ajustes:\n\n“${business.reviewChangesRequest?.message || ''}”\n\nPuedes corregirlos aquí:\n${dashboardUrl}`
     : `Hola, tu negocio “${business.name}” todavía está en borrador en YajaGon.\n\nCuando termines de completar la información, guarda los cambios y selecciona “Enviar a revisión”.\n\nPuedes continuar aquí:\n${dashboardUrl}`;
   return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+}
+
+function draftPermissionContact(business: AdminBusinessRecord) {
+  const whatsapp = normalizeWhatsAppRecipient(business.commercialWhatsapp ?? undefined);
+  const phone = normalizeWhatsAppRecipient(business.commercialPhone ?? undefined);
+  const recipient = whatsapp || phone;
+  if (!recipient) return null;
+
+  const name = business.name.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 140);
+  const message = `Hola. Soy del equipo de YajaGon, el directorio local de Yajalón. ¿Estoy en contacto con el equipo de “${name}”? Queremos confirmar sus datos y pedirles autorización para publicar su ficha gratis en el directorio. ¿Podemos revisar la información con ustedes?`;
+
+  return {
+    href: `https://wa.me/${recipient}?text=${encodeURIComponent(message)}`,
+    label: whatsapp ? 'Pedir autorización por WhatsApp' : 'Intentar WhatsApp',
+    callHref: `tel:+${phone || whatsapp}`,
+  };
 }
 
 export default function AdminBusinessesOperations({ businesses }: { businesses: AdminBusinessRecord[] }) {
@@ -165,12 +184,40 @@ export default function AdminBusinessesOperations({ businesses }: { businesses: 
     <label className="block max-w-xl"><span className="sr-only">Buscar negocios</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar por nombre, categoría o contacto" className="w-full rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-100" /></label>
     {filtered.length === 0 ? <p className="rounded-2xl border bg-white p-8 text-center text-gray-500">No hay negocios en esta vista.</p> : <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
       <div className="hidden grid-cols-[minmax(13rem,2fr)_minmax(9rem,1fr)_minmax(9rem,1fr)_minmax(10rem,1fr)_auto] gap-4 border-b bg-gray-50 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500 lg:grid"><span>Negocio</span><span>Situación</span><span>Categoría</span><span>Actividad</span><span>Acciones</span></div>
-      <div className="divide-y divide-gray-200">{filtered.map(business => { const draft = business.businessStatus === 'draft' ? draftSituation(business) : null; return <article key={business.id} className="p-4 lg:grid lg:grid-cols-[minmax(13rem,2fr)_minmax(9rem,1fr)_minmax(9rem,1fr)_minmax(10rem,1fr)_auto] lg:items-center lg:gap-4">
-        <div><h2 className="font-semibold text-gray-900">{business.name}</h2><p className="mt-1 text-xs text-gray-500 lg:hidden">{business.category || 'Sin categoría'} · {activityLabel(business)}</p></div>
+      <div className="divide-y divide-gray-200">{filtered.map(business => { const draft = business.businessStatus === 'draft' ? draftSituation(business) : null;
+      const permissionContact = draft && !business.hasOwner ? draftPermissionContact(business) : null;
+      const ownerWhatsapp = draft && business.hasOwner ? draftWhatsappHref(business) : null;
+      return <article key={business.id} className="p-4 lg:grid lg:grid-cols-[minmax(13rem,2fr)_minmax(9rem,1fr)_minmax(9rem,1fr)_minmax(10rem,1fr)_auto] lg:items-center lg:gap-4">
+        <div className="min-w-0">
+          <h2 className="font-semibold text-gray-900">{business.name}</h2>
+          <p className="mt-1 text-xs text-gray-500 lg:hidden">{business.category || 'Sin categoría'} · {activityLabel(business)}</p>
+          {draft && (
+            <dl className="mt-2 space-y-1 break-words text-sm text-gray-700">
+              <div><dt className="inline font-medium">Ubicación </dt><dd className="inline">{business.location || 'Por confirmar'}</dd></div>
+              <div><dt className="inline font-medium">Contacto </dt><dd className="inline">{business.contact || 'Por confirmar'}</dd></div>
+            </dl>
+          )}
+        </div>
         <div className="mt-3 lg:mt-0"><span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700">{draft?.label || statusLabel(business)}</span>{draft?.requestedAt ? <p className="mt-1 text-xs text-amber-700">{requestedLabel(draft.requestedAt)}</p> : null}</div><p className="mt-3 text-sm text-gray-600 lg:mt-0">{business.category || 'Sin categoría'}</p><p className="mt-1 text-sm text-gray-600 lg:mt-0">{activityLabel(business)}</p>
         <div className="mt-4 flex flex-wrap gap-2 lg:mt-0">
           {business.businessStatus === 'in_review' ? <><button type="button" onClick={() => setReviewTarget(business)} className="rounded-xl border px-3 py-2 text-sm font-semibold">Revisar</button><button disabled={busy === business.id} onClick={() => void review(business, 'approve')} className="rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Publicar</button><button disabled={busy === business.id} onClick={() => requestChanges(business)} className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800 disabled:opacity-50">Pedir correcciones</button></> : null}
-          {business.businessStatus === 'draft' ? <><Link href={`/dashboard/${business.id}`} className="rounded-xl border px-3 py-2 text-sm font-semibold">Administrar</Link>{business.hasOwner ? <button disabled={busy === business.id} onClick={() => void remindDraft(business)} className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-800 disabled:opacity-50">{business.reviewChangesRequest?.status === 'pending' ? 'Recordar correcciones' : 'Recordar'}</button> : null}{business.hasOwner && draftWhatsappHref(business) ? <a href={draftWhatsappHref(business)!} target="_blank" rel="noreferrer" className="rounded-xl border border-emerald-700 px-3 py-2 text-sm font-semibold text-emerald-800">Abrir WhatsApp</a> : null}</> : null}
+          {draft && <>
+            <Link href={`/dashboard/${business.id}`} className="rounded-xl border px-3 py-2 text-sm font-semibold">Administrar</Link>
+            {business.hasOwner && (
+              <button disabled={busy === business.id} onClick={() => void remindDraft(business)}
+                className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-800 disabled:opacity-50">
+                {business.reviewChangesRequest?.status === 'pending' ? 'Recordar correcciones' : 'Recordar'}
+              </button>
+            )}
+            {ownerWhatsapp && (
+              <a href={ownerWhatsapp} target="_blank" rel="noopener noreferrer" className="rounded-xl border border-emerald-700 px-3 py-2 text-sm font-semibold text-emerald-800">Abrir WhatsApp</a>
+            )}
+            {permissionContact && <>
+              <a href={permissionContact.href} target="_blank" rel="noopener noreferrer"
+                className="rounded-xl border border-emerald-700 px-3 py-2 text-sm font-semibold text-emerald-800">{permissionContact.label}</a>
+              <a href={permissionContact.callHref} className="rounded-xl border px-3 py-2 text-sm font-semibold">Llamar</a>
+            </>}
+          </>}
           {business.businessStatus === 'published' && !isPaused(business) ? <><Link href={`/negocios/${business.id}`} target="_blank" className="rounded-xl border px-3 py-2 text-sm font-semibold">Ver</Link><Link href={`/dashboard/${business.id}`} className="rounded-xl border px-3 py-2 text-sm font-semibold">Administrar</Link><details className="relative"><summary aria-label="Más acciones" className="cursor-pointer list-none rounded-xl border px-3 py-2 text-sm font-semibold">…</summary><div className="absolute right-0 z-10 mt-1 w-36 rounded-xl border bg-white p-1 shadow-lg"><button disabled={busy === business.id} onClick={() => void togglePaused(business)} className="w-full rounded-lg px-3 py-2 text-left text-sm font-semibold text-amber-800 hover:bg-amber-50 disabled:opacity-50">Pausar</button></div></details></> : null}
           {business.businessStatus === 'published' && normalizeFacebookPageUrl(business.Facebook) ? <div className="flex flex-wrap items-center gap-2"><a href={normalizeFacebookPageUrl(business.Facebook)!} target="_blank" rel="noopener noreferrer" className="rounded-xl border px-3 py-2 text-sm font-semibold" aria-label={`Abrir Facebook de ${business.name} para verificarlo`}>Revisar Facebook</a><button type="button" disabled={busy === business.id} onClick={() => void setFacebookPublicLink(business, !business.facebookPublicVerified)} className="rounded-xl border px-3 py-2 text-sm font-semibold disabled:opacity-50">{business.facebookPublicVerified ? 'Ocultar Facebook' : 'Habilitar Facebook público'}</button></div> : null}
           {isPaused(business) ? <><Link href={`/dashboard/${business.id}`} className="rounded-xl border px-3 py-2 text-sm font-semibold">Administrar</Link><button disabled={busy === business.id} onClick={() => void togglePaused(business)} className="rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Activar</button></> : null}
