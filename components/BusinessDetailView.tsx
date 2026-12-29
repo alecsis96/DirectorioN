@@ -10,7 +10,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { ArrowLeft, Flag, MapPin, MoreVertical } from "lucide-react";
+import { ArrowLeft, Flag, MapPin, Maximize2, MoreVertical } from "lucide-react";
 import { FaMotorcycle } from "react-icons/fa";
 
 import dynamic from "next/dynamic";
@@ -192,6 +192,8 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
   const [reviewName, setReviewName] = useState("");
 
   const [userReviewId, setUserReviewId] = useState<string | null>(null);
+  const [showFullDescription, setShowFullDescription] = useState(false);
+  const [showReviewForm, setShowReviewForm] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const [saveData, setSaveData] = useState<boolean | null>(null);
@@ -355,7 +357,12 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
 
   async function handleSignIn() {
 
-    await signInWithGoogle();
+    setErrorMsg("");
+    try {
+      await signInWithGoogle();
+    } catch {
+      setErrorMsg("No se pudo iniciar sesión con Google. Intenta de nuevo.");
+    }
 
   }
 
@@ -634,6 +641,13 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
   };
 
   const currentTheme = theme[plan as keyof typeof theme] || theme.free;
+
+  const description = business.description?.trim() || "";
+  const descriptionSnippet = description.slice(0, 160).replace(/\s+\S*$/, "").trimEnd();
+  const hasLongDescription = directoryPage && description.length > 160;
+  const detailSectionClass = directoryPage
+    ? "border-b border-slate-200 px-4 py-4 last:border-b-0"
+    : "bg-white border border-gray-200 rounded-2xl shadow-sm p-4";
 
   const goBackToDirectory = () => {
     const state = parseListingReturnState(window.sessionStorage.getItem(LISTING_RETURN_KEY));
@@ -1061,7 +1075,6 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
 
           {/* Información adicional (dirección, horarios) */}
           <div id="como-llegar-section" className="mt-6 scroll-mt-24 space-y-3 border-t border-gray-100 pt-4 text-sm text-gray-700">
-            {directoryPage && <h2 className="dir-brand-text text-lg font-bold">Información</h2>}
             {business.address && (
               <div className="flex items-start gap-2">
                 <svg className="w-5 h-5 text-gray-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1069,14 +1082,19 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                 </svg>
                 <div>
-                  <p className="font-semibold text-gray-900">Dirección</p>
+                  {!directoryPage && <p className="font-semibold text-gray-900">Dirección</p>}
                   <p className="text-gray-700">{business.address}</p>
                 </div>
               </div>
             )}
 
-            {/* Dynamic Business Hours with Open/Closed Status */}
-            <BusinessHours hours={business.hours} horarios={business.horarios} />
+            {directoryPage && canOfferInteractiveMap && (
+              <div className={business.address ? "pl-7" : undefined}>
+                <OnDemandBusinessMap business={business} apiKey={googleKey} externalHref={null}
+                  disabled={dataSaverEnabled} inline />
+              </div>
+            )}
+            {!directoryPage && <BusinessHours hours={business.hours} horarios={business.horarios} />}
 
             {business.price && (
               <p>
@@ -1111,20 +1129,35 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
         />
       )}
 
-      {/* Descripcion */}
-      <section id="descripcion-section" className="bg-white border border-gray-200 rounded-2xl shadow-sm p-4">
-        <h2 className="text-xl font-semibold text-gray-900 mb-4">Descripción</h2>
-        <p className="text-sm text-gray-700 whitespace-pre-line leading-relaxed">
-          {business.description || "Sin descripcion disponible."}
-        </p>
-      </section>
+      <div className={directoryPage ? "rounded-xl border border-slate-200 bg-white" : "contents"}>
+      {(!directoryPage || description) && (
+        <section id="descripcion-section" className={detailSectionClass}>
+          <h2 className="dir-brand-text mb-2 text-lg font-bold">{directoryPage ? "Acerca del negocio" : "Descripción"}</h2>
+          <p id="business-description-text" className="whitespace-pre-line text-sm leading-relaxed text-slate-700">
+            {hasLongDescription && !showFullDescription ? `${descriptionSnippet}…` : description || "Sin descripción disponible."}
+          </p>
+          {hasLongDescription && (
+            <button type="button" aria-expanded={showFullDescription} aria-controls="business-description-text"
+              onClick={() => setShowFullDescription(!showFullDescription)}
+              className="dir-focusable min-h-11 rounded text-sm font-semibold text-[#0f6b60] underline underline-offset-4">
+              {showFullDescription ? "Leer menos" : "Leer más"}
+            </button>
+          )}
+        </section>
+      )}
 
-      {/* Galería de Fotos - Condicional por plan */}
-      <section id="galeria-section" className="bg-white border border-gray-200 rounded-2xl shadow-sm p-4">
-        <h2 className="text-xl font-semibold text-gray-900 mb-4">{directoryPage ? "Galería" : "📷 Galería de Fotos"}</h2>
+      {directoryPage && (
+        <section aria-label="Horario" className={detailSectionClass}>
+          <BusinessHours hours={business.hours} horarios={business.horarios} />
+        </section>
+      )}
+
+      {(!directoryPage || (allGalleryImages.length > 0 && !dataSaverEnabled)) && (
+      <section id="galeria-section" className={detailSectionClass}>
+        <h2 className="dir-brand-text mb-3 text-lg font-bold">{directoryPage ? "Galería" : "📷 Galería de Fotos"}</h2>
         
         {/* Plan FREE: Galería bloqueada con mensaje motivacional */}
-        {plan === 'free' && 'galleryBlockTitle' in detailTokens && detailTokens.showGalleryBlock ? (
+        {!directoryPage && plan === 'free' && 'galleryBlockTitle' in detailTokens && detailTokens.showGalleryBlock ? (
           <div className="relative rounded-xl border-2 border-dashed border-gray-300 bg-gradient-to-br from-gray-50 to-gray-100 p-8 text-center overflow-hidden">
             {/* Decoración de fondo */}
             <div className="absolute inset-0 opacity-5">
@@ -1165,12 +1198,13 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
           /* Plan FEATURED/SPONSOR: Galería visible */
           allGalleryImages.length > 0 && !dataSaverEnabled ? (
             <>
-              <div className="flex items-center justify-between mb-4">
+              {!directoryPage && <div className="flex items-center justify-between mb-4">
                 <span className="text-sm font-normal text-gray-500">
                   ({allGalleryImages.length} {allGalleryImages.length === 1 ? 'foto' : 'fotos'})
                 </span>
-              </div>
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+              </div>}
+              <div className={directoryPage && allGalleryImages.length === 1
+                ? "mx-auto max-w-56" : "grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4"}>
                 {(showAllGalleryImages ? allGalleryImages : allGalleryImages.slice(0, 2)).map((imageUrl, index) => (
                   <button
                     key={index}
@@ -1179,19 +1213,28 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
                       setShowGalleryModal(true);
                       trackDetailInteraction('image_viewed');
                     }}
-                    className="relative aspect-square rounded-lg overflow-hidden bg-gray-100 hover:ring-2 hover:ring-blue-500 transition-all group cursor-pointer"
+                    aria-label={`Ampliar foto ${index + 1} de ${business.name}`}
+                    className={directoryPage
+                      ? "dir-focusable relative block w-full overflow-hidden rounded-lg bg-slate-50"
+                      : "group relative aspect-square cursor-pointer overflow-hidden rounded-lg bg-gray-100 transition-all hover:ring-2 hover:ring-blue-500"}
                   >
                     <img
                       src={imageUrl}
                       alt={`${business.name} - foto ${index + 1}`}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      loading="lazy"
+                      className={directoryPage
+                        ? "mx-auto max-h-52 w-full object-contain"
+                        : "h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"}
                     />
-                    {/* Overlay en hover */}
-                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors duration-300 flex items-center justify-center">
+                    {directoryPage ? (
+                      <span className="absolute right-2 top-2 rounded-md bg-slate-900/75 p-1.5 text-white">
+                        <Maximize2 size={15} aria-hidden="true" />
+                      </span>
+                    ) : <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors duration-300 flex items-center justify-center">
                       <svg className="w-8 h-8 text-white opacity-0 group-hover:opacity-100 transition-opacity" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7" />
                       </svg>
-                    </div>
+                    </div>}
                   </button>
                 ))}
               </div>
@@ -1241,35 +1284,49 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
         )}
       </section>
 
-      {/* Ubicación y Mapa */}
-      <section id="mapa-section" className="bg-white border border-gray-200 rounded-2xl shadow-sm p-4">
-        <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
-          🗺️ Ubicación
-        </h2>
-        <OnDemandBusinessMap
-          business={business}
-          apiKey={googleKey}
-          externalHref={null}
-          disabled={dataSaverEnabled}
-        />
-      </section>
+      )}
 
-      {/* Resenas */}
-      <section id="resenas-section" className="bg-white border border-gray-200 rounded-2xl shadow-sm p-4">
-        <h2 className="text-xl font-semibold text-gray-900 mb-4">Reseñas de clientes</h2>
-        {errorMsg && <div className="text-sm text-red-500 font-semibold mb-3">{errorMsg}</div>}
+      {/* Ubicación y mapa en la vista modal */}
+      {!directoryPage && (
+        <section id="mapa-section" className="bg-white border border-gray-200 rounded-2xl shadow-sm p-4">
+          <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+            🗺️ Ubicación
+          </h2>
+          <OnDemandBusinessMap
+            business={business}
+            apiKey={googleKey}
+            externalHref={null}
+            disabled={dataSaverEnabled}
+          />
+        </section>
+      )}
 
-        {!user ? (
-          <button
-            type="button"
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700"
-            onClick={handleSignIn}
-          >
-            Iniciar sesion con Google para dejar una resena
+      <section id="resenas-section" className={detailSectionClass}>
+        <h2 className="dir-brand-text mb-2 text-lg font-bold">Reseñas</h2>
+        {errorMsg && <p role="alert" className="mb-3 text-sm font-semibold text-red-700">{errorMsg}</p>}
+        {directoryPage && reviews.length === 0 && (
+          <p className="mb-3 text-sm text-slate-600">Aún no hay reseñas.</p>
+        )}
+
+        {directoryPage && !isOwnedBySession && (!showReviewForm || !user) && (
+          <button type="button"
+            className="dir-secondary-action dir-focusable mb-3 inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold"
+            onClick={async () => {
+              setShowReviewForm(true);
+              if (!user) await handleSignIn();
+            }}>
+            Escribir reseña
           </button>
+        )}
 
-        ) : (
+        {!directoryPage && !user && (
+          <button type="button" className="rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700"
+            onClick={handleSignIn}>
+            Iniciar sesión con Google para dejar una reseña
+          </button>
+        )}
 
+        {user && (!directoryPage || (showReviewForm && !isOwnedBySession)) && (
           <form onSubmit={handleSubmit} className="flex flex-col gap-3 mb-6">
             <div className="flex flex-col md:flex-row gap-2 items-center">
               <input
@@ -1307,7 +1364,7 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
 
               >
 
-                {userReviewId ? "Guardar cambios" : "Enviar resena"}
+                {userReviewId ? "Guardar cambios" : "Enviar reseña"}
 
               </button>
 
@@ -1325,7 +1382,7 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
 
                 >
 
-                  Borrar mi resena
+                  Borrar mi reseña
 
                 </button>
 
@@ -1341,7 +1398,7 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
 
               >
 
-                Cerrar sesion
+                Cerrar sesión
 
               </button>
 
@@ -1355,7 +1412,7 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
 
         <div className="space-y-3">
 
-          {reviews.length === 0 && (
+          {!directoryPage && reviews.length === 0 && (
 
             <p className="text-sm text-gray-500">Aun no hay resenas. Se el primero en compartir tu opinion.</p>
 
@@ -1458,6 +1515,7 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
         </div>
 
       </section>
+      </div>
       </div>
 
       {/* Modal de Galería en Pantalla Completa */}

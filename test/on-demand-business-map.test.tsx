@@ -41,6 +41,26 @@ describe('OnDemandBusinessMap', () => {
     await waitFor(() => expect(mocks.map).toHaveBeenCalledTimes(1));
   });
 
+  it('opens the inline map on demand without repeating the address or external link', async () => {
+    render(<OnDemandBusinessMap business={business} apiKey="key" externalHref="https://maps.google.com/test" inline />);
+    expect(screen.queryByText('Centro')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(mocks.load).not.toHaveBeenCalled();
+
+    const toggle = screen.getByText('Ver mapa en esta página').closest('summary')!;
+    fireEvent.click(toggle);
+
+    expect(await screen.findByTestId('interactive-business-map')).toBeInTheDocument();
+    await waitFor(() => expect(mocks.load).toHaveBeenCalledTimes(1));
+    expect(toggle.closest('details')).toHaveAttribute('open');
+  });
+
+  it('hides the inline control when the map is unavailable', () => {
+    render(<OnDemandBusinessMap business={business} apiKey="key" externalHref={null} disabled inline />);
+    expect(screen.queryByText('Ver mapa en esta página')).not.toBeInTheDocument();
+    expect(mocks.load).not.toHaveBeenCalled();
+  });
+
   it('never attempts the SDK without an API key and preserves the external option', () => {
     render(<OnDemandBusinessMap business={business} apiKey={null} externalHref="https://maps.google.com/test" />);
     expect(screen.queryByRole('button', { name: 'Ver mapa' })).not.toBeInTheDocument();
