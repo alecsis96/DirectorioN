@@ -593,7 +593,7 @@ export default function NegociosListClient({
         )}
 
         <header className="mb-3">
-          <h1 className="dir-brand-text mb-2 text-2xl font-bold tracking-tight sm:text-3xl">Negocios en Yajalón</h1>
+          <h1 className="dir-brand-text mb-2 hidden text-3xl font-bold tracking-tight md:block">Negocios en Yajalón</h1>
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <p className="dir-brand-text min-w-0 text-sm font-semibold" aria-live="polite" aria-atomic="true">
               {paginated.total} {paginated.total === 1 ? 'resultado' : 'resultados'}
@@ -704,7 +704,7 @@ export default function NegociosListClient({
                     <button
                       type="button"
                       onClick={() => setQuickFilterOpen(false)}
-                      className="dir-open-chip inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition"
+                      className="dir-open-chip hidden md:inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition"
                     >
                       Abierto ahora
                       <span aria-hidden>x</span>
@@ -714,7 +714,7 @@ export default function NegociosListClient({
                     <button
                       type="button"
                       onClick={() => setQuickFilterDelivery(false)}
-                      className="dir-filter-active inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition"
+                      className="dir-filter-active hidden md:inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition"
                     >
                       Con entrega
                       <span aria-hidden>x</span>

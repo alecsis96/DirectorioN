@@ -164,7 +164,7 @@ function FavoriteButton({
       onClick={onClick}
       disabled={isTogglingFavorite}
       className={quiet
-        ? "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-700"
+        ? "absolute -right-1 -top-1 inline-flex h-10 w-10 items-center justify-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-700"
         : "absolute right-3 top-3 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/95 shadow-lg transition sm:h-10 sm:w-10"}
       aria-label={isFavorite ? "Quitar de favoritos" : "Agregar a favoritos"}
     >
@@ -348,13 +348,13 @@ const BusinessCard: React.FC<Props> = ({ business, onViewDetails, directoryMode 
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className={`${directoryMode ? "" : isPremium ? "mt-0.5" : "mt-2.5"} flex items-start gap-1`}>
+          <div className={`${directoryMode ? "relative pr-10" : isPremium ? "mt-0.5" : "mt-2.5"} flex items-start gap-1`}>
             <h3 className={`min-w-0 flex-1 font-bold tracking-tight text-gray-900 ${styles.title}`}>
               {detailHref ? (
                 <Link
                   href={detailHref}
                   onClick={handleDirectoryDetailsClick}
-                  className="dir-brand-link dir-focusable line-clamp-2 rounded-sm"
+                  className={`dir-brand-link dir-focusable rounded-sm ${directoryMode ? "block break-words leading-tight" : "line-clamp-2"}`}
                 >
                   {business.name}
                 </Link>
@@ -373,7 +373,7 @@ const BusinessCard: React.FC<Props> = ({ business, onViewDetails, directoryMode 
           </div>
 
           {directoryMode && (categoryName || business.colonia || statusChip || hasEnvio) ? (
-            <div className={`mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 ${styles.meta}`}>
+            <div className={`mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 pr-8 ${styles.meta}`}>
               {categoryName && !hasCategoryPhotoFallback ? (
                 <span
                   role="img"

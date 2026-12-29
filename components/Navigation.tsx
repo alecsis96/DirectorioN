@@ -307,7 +307,7 @@ function NavigationContent() {
                 priority
               />
             </div>
-            {isDirectoryPaletteRoute && !showSearch ? (
+            {isDirectoryPaletteRoute ? (
               <span className="font-bold tracking-tight text-white md:hidden">YajaGon</span>
             ) : null}
             <div className={isDirectoryPaletteRoute ? "hidden md:block" : "hidden sm:block"}>
@@ -482,164 +482,158 @@ function NavigationContent() {
             )}
           </div>
 
-          {/* Mobile Navigation - Solo buscador */}
-          {showSearch && (
-            <div className="flex md:hidden items-center gap-2 flex-1">
-              <div className="relative flex-1 min-w-0" ref={searchRef}>
-                <form onSubmit={handleSearchSubmit}>
-                  <div className={`relative flex items-center gap-2 rounded-full border border-gray-300 bg-white px-3 py-2 shadow-sm ${isDirectoryPaletteRoute ? 'dir-search-control' : ''}`}>
-                    <BsSearch className="text-gray-400 flex-shrink-0 text-sm" />
-                    <input
-                      type="text"
-                      aria-label="Buscar negocios"
-                      placeholder="Buscar..."
-                      value={searchTerm}
-                      onChange={(e) => {
-                        setSearchTerm(e.target.value);
-                        setShowSuggestions(true);
+        </div>
+        </div>
+      </nav>
+
+      {showSearch && (
+        <section className="space-y-2.5 border-b border-slate-200 bg-slate-50 px-4 pb-3 pt-4 md:hidden">
+          <h1 className="dir-brand-text text-2xl font-bold tracking-tight">Negocios en Yajalón</h1>
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 min-w-0" ref={searchRef}>
+              <form onSubmit={handleSearchSubmit}>
+                <div className={`relative flex items-center gap-2 min-h-11 rounded-lg border border-gray-300 bg-white px-3 py-2 ${isDirectoryPaletteRoute ? 'dir-search-control' : ''}`}>
+                  <BsSearch className="text-gray-400 flex-shrink-0 text-sm" />
+                  <input
+                    type="text"
+                    aria-label="Buscar negocios"
+                    placeholder="Busca un negocio"
+                    value={searchTerm}
+                    onChange={(e) => {
+                      setSearchTerm(e.target.value);
+                      setShowSuggestions(true);
+                      isUserTypingRef.current = true;
+                    }}
+                    onFocus={() => setShowSuggestions(true)}
+                    className="flex-1 bg-transparent text-sm text-gray-700 focus:outline-none min-w-0"
+                    autoComplete="off"
+                  />
+                  {searchTerm && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchTerm('');
+                        setShowSuggestions(false);
                         isUserTypingRef.current = true;
                       }}
-                      onFocus={() => setShowSuggestions(true)}
-                      className="flex-1 bg-transparent text-sm text-gray-700 focus:outline-none min-w-0"
-                      autoComplete="off"
-                    />
-                    {searchTerm && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSearchTerm('');
-                          setShowSuggestions(false);
-                          isUserTypingRef.current = true;
-                        }}
-                        className="text-gray-400 hover:text-gray-600 flex-shrink-0 text-lg"
-                      >
-                        ×
-                      </button>
-                    )}
-                  </div>
-                </form>
-                
-                {/* Autocomplete dropdown */}
-                {showSuggestions && searchTerm.length >= 2 && suggestions.length > 0 && (
-                  <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-2xl shadow-lg z-50 max-h-64 overflow-y-auto">
-                    {suggestions.map((suggestion, idx) => (
-                      <button
-                        key={`${suggestion.type}-${suggestion.name}-${idx}`}
-                        type="button"
-                        onClick={() => {
-                          setSearchTerm(suggestion.name);
-                          setShowSuggestions(false);
-                          const nextParams = new URLSearchParams(params?.toString() ?? '');
-                          nextParams.set('q', suggestion.name);
-                          nextParams.delete('p');
-                          const targetPath = pathname || '/negocios';
-                          router.push(`${targetPath}?${nextParams.toString()}`);
-                        }}
-                        className="w-full px-4 py-3 text-left hover:bg-gray-50 border-b border-gray-100 last:border-b-0 transition-colors"
-                      >
-                        <div className="flex items-center gap-3">
-                          <span className="text-xl flex-shrink-0">
-                            {suggestion.type === 'business' ? '🏪' : 
-                             suggestion.type === 'category' ? '🏷️' :
-                             suggestion.type === 'recent' ? '🕒' : '🔍'}
-                          </span>
-                          <div className="flex-1 min-w-0">
-                            <p className="font-medium text-gray-900 truncate">{suggestion.name}</p>
-                            {suggestion.category && (
-                              <p className="text-xs text-gray-500 truncate">{suggestion.category}</p>
-                            )}
-                          </div>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Mobile Search Bar con filtros */}
-        {showSearch && (
-          <div className={`pt-1 md:hidden ${isBusinessSection ? 'pb-3' : 'pb-0'}`}>
-            
-            {/* Filtros rápidos tipo chips - Solo en /negocios */}
-            {isBusinessSection && (
-              <div className="flex flex-wrap gap-2 pb-1">
-                <button
-                  type="button"
-                  onClick={() => setShowFiltersModal(true)}
-                  className={`flex min-h-10 items-center gap-1.5 px-2 py-2 rounded-full text-xs font-medium whitespace-nowrap border flex-shrink-0 transition-all ${
-                    activeFiltersCount > 0
-                      ? 'dir-filter-active'
-                      : 'dir-secondary-control'
-                  }`}
-                >
-                  <BsFilter className="text-sm" />
-                  Filtros
-                  {activeFiltersCount > 0 && (
-                  <span className={`dir-filter-count rounded-full bg-white px-1.5 py-0.5 text-[10px] font-bold ${isDirectoryPaletteRoute ? '' : 'text-orange-500'}`}>
-                      {activeFiltersCount}
-                    </span>
+                      className="text-gray-400 hover:text-gray-600 flex-shrink-0 text-lg"
+                    >
+                      ×
+                    </button>
                   )}
-                </button>
-                
-                {/* Abierto ahora */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextParams = new URLSearchParams(params?.toString() ?? '');
-                    const current = nextParams.get('quickFilter');
-                    if (current === 'open') {
-                      nextParams.delete('quickFilter');
-                    } else {
-                      nextParams.set('quickFilter', 'open');
-                    }
-                    nextParams.delete('p');
-                    const targetPath = pathname || '/negocios';
-                    router.push(`${targetPath}?${nextParams.toString()}`);
-                  }}
-                  className={`flex min-h-10 items-center gap-1.5 px-2 py-2 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 transition-all ${
-                    params?.get('quickFilter') === 'open'
-                      ? 'dir-open-active'
-                      : 'dir-secondary-control'
-                  }`}
-                >
-                  {params?.get('quickFilter') === 'open' && <span className="text-white font-bold">✓</span>}
-                  Abierto ahora
-                </button>
-                
-                {/* Con entrega */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextParams = new URLSearchParams(params?.toString() ?? '');
-                    const current = nextParams.get('quickFilter');
-                    if (current === 'delivery') {
-                      nextParams.delete('quickFilter');
-                    } else {
-                      nextParams.set('quickFilter', 'delivery');
-                    }
-                    nextParams.delete('p');
-                    const targetPath = pathname || '/negocios';
-                    router.push(`${targetPath}?${nextParams.toString()}`);
-                  }}
-                  className={`flex min-h-10 items-center gap-1.5 px-2 py-2 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 transition-all ${
-                    params?.get('quickFilter') === 'delivery'
-                      ? 'dir-filter-active'
-                      : 'dir-secondary-control'
-                  }`}
-                >
-                  {params?.get('quickFilter') === 'delivery' && <span className="text-white font-bold">✓</span>}
-                  Con entrega
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+                </div>
+              </form>
 
-      </nav>
+              {/* Autocomplete dropdown */}
+              {showSuggestions && searchTerm.length >= 2 && suggestions.length > 0 && (
+                <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-2xl shadow-lg z-50 max-h-64 overflow-y-auto">
+                  {suggestions.map((suggestion, idx) => (
+                    <button
+                      key={`${suggestion.type}-${suggestion.name}-${idx}`}
+                      type="button"
+                      onClick={() => {
+                        setSearchTerm(suggestion.name);
+                        setShowSuggestions(false);
+                        const nextParams = new URLSearchParams(params?.toString() ?? '');
+                        nextParams.set('q', suggestion.name);
+                        nextParams.delete('p');
+                        const targetPath = pathname || '/negocios';
+                        router.push(`${targetPath}?${nextParams.toString()}`);
+                      }}
+                      className="w-full px-4 py-3 text-left hover:bg-gray-50 border-b border-gray-100 last:border-b-0 transition-colors"
+                    >
+                      <div className="flex items-center gap-3">
+                        <span className="text-xl flex-shrink-0">
+                          {suggestion.type === 'business' ? '🏪' :
+                           suggestion.type === 'category' ? '🏷️' :
+                           suggestion.type === 'recent' ? '🕒' : '🔍'}
+                        </span>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium text-gray-900 truncate">{suggestion.name}</p>
+                          {suggestion.category && (
+                            <p className="text-xs text-gray-500 truncate">{suggestion.category}</p>
+                          )}
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setShowFiltersModal(true)}
+              className={`flex min-h-10 items-center gap-1.5 px-3 py-2 rounded-lg dir-focusable text-xs font-medium whitespace-nowrap border flex-shrink-0 transition-all ${
+                activeFiltersCount > 0
+                  ? 'dir-filter-active'
+                  : 'dir-secondary-control'
+              }`}
+            >
+              <BsFilter className="text-base" aria-hidden="true" />
+              Filtros
+              {activeFiltersCount > 0 && (
+              <span className={`dir-filter-count rounded-full bg-white px-1.5 py-0.5 text-[10px] font-bold ${isDirectoryPaletteRoute ? '' : 'text-orange-500'}`}>
+                  {activeFiltersCount}
+                </span>
+              )}
+            </button>
+
+            {/* Abierto ahora */}
+            <button
+              type="button"
+              aria-pressed={params?.get('quickFilter') === 'open'}
+              onClick={() => {
+                const nextParams = new URLSearchParams(params?.toString() ?? '');
+                const current = nextParams.get('quickFilter');
+                if (current === 'open') {
+                  nextParams.delete('quickFilter');
+                } else {
+                  nextParams.set('quickFilter', 'open');
+                }
+                nextParams.delete('p');
+                const targetPath = pathname || '/negocios';
+                router.push(`${targetPath}?${nextParams.toString()}`);
+              }}
+              className={`flex min-h-10 items-center gap-1.5 px-3 py-2 rounded-lg dir-focusable text-xs font-medium whitespace-nowrap flex-shrink-0 border transition-all ${
+                params?.get('quickFilter') === 'open'
+                  ? 'dir-open-chip'
+                  : 'dir-secondary-control'
+              }`}
+            >
+              Abierto ahora
+              {params?.get('quickFilter') === 'open' && <span aria-hidden="true">×</span>}
+            </button>
+
+            {/* Con entrega */}
+            <button
+              type="button"
+              aria-pressed={params?.get('quickFilter') === 'delivery'}
+              onClick={() => {
+                const nextParams = new URLSearchParams(params?.toString() ?? '');
+                const current = nextParams.get('quickFilter');
+                if (current === 'delivery') {
+                  nextParams.delete('quickFilter');
+                } else {
+                  nextParams.set('quickFilter', 'delivery');
+                }
+                nextParams.delete('p');
+                const targetPath = pathname || '/negocios';
+                router.push(`${targetPath}?${nextParams.toString()}`);
+              }}
+              className={`flex min-h-10 items-center gap-1.5 px-3 py-2 rounded-lg dir-focusable text-xs font-medium whitespace-nowrap flex-shrink-0 border transition-all ${
+                params?.get('quickFilter') === 'delivery'
+                  ? 'dir-open-chip'
+                  : 'dir-secondary-control'
+              }`}
+            >
+              Con entrega
+              {params?.get('quickFilter') === 'delivery' && <span aria-hidden="true">×</span>}
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* Mobile Bottom Nav - FUERA DEL NAV */}
       <div 
