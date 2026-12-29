@@ -1088,13 +1088,14 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
               </div>
             )}
 
+            <BusinessHours hours={business.hours} horarios={business.horarios} />
+
             {directoryPage && canOfferInteractiveMap && (
               <div className={business.address ? "pl-7" : undefined}>
                 <OnDemandBusinessMap business={business} apiKey={googleKey} externalHref={null}
                   disabled={dataSaverEnabled} inline />
               </div>
             )}
-            {!directoryPage && <BusinessHours hours={business.hours} horarios={business.horarios} />}
 
             {business.price && (
               <p>
@@ -1143,12 +1144,6 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
               {showFullDescription ? "Leer menos" : "Leer más"}
             </button>
           )}
-        </section>
-      )}
-
-      {directoryPage && (
-        <section aria-label="Horario" className={detailSectionClass}>
-          <BusinessHours hours={business.hours} horarios={business.horarios} />
         </section>
       )}
 
