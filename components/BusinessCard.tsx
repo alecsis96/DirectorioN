@@ -303,7 +303,7 @@ const BusinessCard: React.FC<Props> = ({ business, onViewDetails, directoryMode 
             </span>
           ) : null}
 
-          <div className={`relative overflow-hidden ${directoryMode ? "h-[84px] w-[84px] rounded-lg bg-slate-100" : `rounded-[18px] ${styles.media} ${styles.mediaSize} ${isPremium ? "mt-1" : ""}`}`}>
+          <div className={`relative overflow-hidden ${directoryMode ? "h-[88px] w-[84px] rounded-lg bg-slate-100 sm:h-[100px] sm:w-[104px]" : `rounded-[18px] ${styles.media} ${styles.mediaSize} ${isPremium ? "mt-1" : ""}`}`}>
             {directoryMode && (!imageSrc || photoLoadFailed) ? (
               <div
                 className="flex h-full w-full items-center justify-center bg-slate-100 text-slate-700"
@@ -385,6 +385,8 @@ const BusinessCard: React.FC<Props> = ({ business, onViewDetails, directoryMode 
                   <CategoryIcon aria-hidden="true" className="h-4 w-4" />
                 </span>
               ) : null}
+              {categoryName ? <span className="line-clamp-1">{categoryName}</span> : null}
+              {categoryName && business.colonia ? <span aria-hidden="true">·</span> : null}
               {business.colonia ? <span className="line-clamp-1">{business.colonia}</span> : null}
               {statusChip ? <span className={`inline-flex items-center gap-1 text-[11px] font-semibold ${statusChip.tone === 'open' ? `${styles.status.open} dir-open-status` : styles.status.closed}`}><span className={`h-1.5 w-1.5 rounded-full ${statusChip.tone === 'open' ? `${styles.status.dotOpen} dir-open-dot` : styles.status.dotClosed}`} />{statusChip.label}</span> : null}
               {hasEnvio ? <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600"><FaMotorcycle className="h-3.5 w-3.5" aria-hidden="true" />Envío</span> : null}

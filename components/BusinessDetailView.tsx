@@ -10,6 +10,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import { MapPin } from "lucide-react";
 import { FaMotorcycle } from "react-icons/fa";
 
 import dynamic from "next/dynamic";
@@ -96,13 +97,15 @@ const readSaveDataPreference = () => {
 interface Props {
 
   business: Business;
+  directoryPage?: boolean;
   onGalleryStateChange?: (isOpen: boolean) => void;
 
 }
 
 
 
-export default function BusinessDetailView({ business, onGalleryStateChange }: Props) {
+export default function BusinessDetailView({ business, onGalleryStateChange, directoryPage = false }: Props) {
+  const [coverFailed, setCoverFailed] = useState(false);
   const router = useRouter();
   const businessId = typeof business.id === "string" ? business.id : undefined;
 
@@ -131,6 +134,10 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
     const unique = Array.from(new Set(urls));
     return unique.slice(0, 10);
   }, [business]);
+
+  const directoryCover = [business.coverUrl, ...allGalleryImages].find(
+    (url): url is string => typeof url === "string" && /^https?:\/\//i.test(url.trim()),
+  );
 
   const galleryItems = useMemo<ReactImageGalleryItem[]>(() => {
     return allGalleryImages.map((url) => ({ original: url, thumbnail: url }));
@@ -747,7 +754,7 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
       )}
 
       {/* CONTENT SECTION - Padded business info */}
-      <div className="px-4 py-6 space-y-6">
+      <div className={directoryPage ? "space-y-5 px-4 pb-6 pt-2" : "space-y-6 px-4 py-6"}>
         {/* HEADER CONTENT - Información Principal */}
         <section className={`relative rounded-2xl overflow-hidden ${currentTheme.wrapper} ${
           plan === 'sponsor' || plan === 'featured'
@@ -759,6 +766,14 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white to-transparent opacity-10 pointer-events-none" />
         )}
 
+        {directoryPage && plan === 'free' && directoryCover && !coverFailed && !dataSaverEnabled ? (
+          <img
+            src={directoryCover}
+            alt={`Foto de ${business.name}`}
+            className="aspect-[2.25] w-full border-b border-slate-200 object-cover sm:max-h-56"
+            onError={() => setCoverFailed(true)}
+          />
+        ) : null}
         <div className="px-4 py-5 relative z-10">
           {/* NUEVO HEADER MEJORADO */}
           <div className="mb-3 flex min-w-0 items-start gap-3">
@@ -787,7 +802,7 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
             <div className="min-w-0 flex-1">
               <p className="mb-0.5 text-xs font-medium text-slate-500">{business.category || resolvedCategory.categoryName}</p>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <h1 className="break-words text-xl font-bold leading-tight text-gray-900 sm:text-2xl">{business.name}</h1>
+                <h1 className="dir-brand-text break-words text-[clamp(1.3rem,5.4vw,1.875rem)] font-bold leading-tight tracking-tight text-gray-900">{business.name}</h1>
                 {plan !== 'free' && detailTokens.badgeText && (
                   <span className={detailTokens.badgeStyle}>{detailTokens.badgeText}</span>
                 )}
@@ -854,7 +869,7 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
                 href={whatsappHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#128C7E] px-4 py-3 font-semibold text-white transition-colors hover:bg-[#0d6f64] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-800 focus-visible:ring-offset-2"
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0f6b60] px-4 py-3 font-semibold text-white transition-colors hover:bg-[#0c564e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-800 focus-visible:ring-offset-2"
                 aria-label={`Enviar mensaje por WhatsApp a ${business.name}`}
                 onClick={() => trackDetailCTA('whatsapp')}
               >
@@ -865,7 +880,14 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
               </a>
             )}
             
-            <div data-detail-actions-row="true" className="flex flex-nowrap items-center gap-1 sm:gap-2">
+            {directoryPage && hasMapLink ? (
+              <a href={mapHref} target="_blank" rel="noopener noreferrer" onClick={() => trackDetailCTA('maps')}
+                className="dir-secondary-action dir-focusable flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 font-semibold">
+                <MapPin size={18} aria-hidden="true" /> Cómo llegar
+              </a>
+            ) : null}
+
+            <div data-detail-actions-row="true" className="flex flex-wrap items-center gap-1 sm:gap-2">
               {callHref ? (
                 <a
                   href={callHref}
@@ -935,7 +957,7 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
           )}
 
           {/* CHIPS DE NAVEGACIÓN RÁPIDA */}
-          <div className="flex gap-2 overflow-x-auto pb-2 mt-5 border-t border-gray-100 pt-4 -mx-4 px-4 scrollbar-hide">
+          <div className={`flex gap-2 pb-2 mt-5 border-t border-gray-100 pt-4 -mx-4 px-4 ${directoryPage ? "flex-wrap" : "overflow-x-auto scrollbar-hide"}`}>
             <button
               onClick={() => document.getElementById('descripcion-section')?.scrollIntoView({ behavior: 'smooth' })}
               className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium transition-colors"
@@ -965,7 +987,7 @@ export default function BusinessDetailView({ business, onGalleryStateChange }: P
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
                 </svg>
-                Cómo llegar
+                {directoryPage ? "Ubicación" : "Cómo llegar"}
               </button>
             )}
             {/* Chip Galería - Visible si el negocio tiene fotos */}

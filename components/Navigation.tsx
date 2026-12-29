@@ -152,7 +152,8 @@ function NavigationContent() {
   // Determinar si mostrar el buscador basado en la ruta
   // Home uses its inline search panel; the directory uses the global search.
   const showSearch = pathname === '/negocios';
-  const isDirectoryPaletteRoute = pathname === '/' || pathname === '/negocios';
+  const isBusinessSection = pathname === '/negocios' || pathname?.startsWith('/negocios/');
+  const isDirectoryPaletteRoute = pathname === '/' || isBusinessSection;
 
   // Detectar scroll para ocultar/mostrar navegación
   useEffect(() => {
@@ -291,12 +292,12 @@ function NavigationContent() {
 
   return (
     <div className={isDirectoryPaletteRoute ? 'directory-palette' : undefined}>
-      <nav className={`sticky top-0 z-50 bg-white border-b border-gray-200 shadow-sm transition-transform duration-300 ${isVisible ? 'translate-y-0' : '-translate-y-full'}`}>
+      <nav className={`sticky top-0 z-50 bg-white border-b border-gray-200 shadow-sm transition-transform duration-300 ${isDirectoryPaletteRoute ? "directory-masthead" : ""} ${isVisible ? 'translate-y-0' : '-translate-y-full'}`}>
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex h-16 items-center justify-between gap-2">
+        <div className="flex h-14 items-center justify-between gap-2 md:h-16">
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2 group flex-shrink-0">
-            <div className="relative h-10 w-10 sm:h-12 sm:w-12 transition-transform group-hover:scale-105" suppressHydrationWarning>
+            <div className="relative h-10 w-10 overflow-hidden rounded-lg bg-white sm:h-12 sm:w-12 transition-transform group-hover:scale-105" suppressHydrationWarning>
               <Image
                 src="/images/logo.png"
                 alt="YajaGon"
@@ -306,7 +307,10 @@ function NavigationContent() {
                 priority
               />
             </div>
-            <div className="hidden sm:block">
+            {isDirectoryPaletteRoute && !showSearch ? (
+              <span className="font-bold tracking-tight text-white md:hidden">YajaGon</span>
+            ) : null}
+            <div className={isDirectoryPaletteRoute ? "hidden md:block" : "hidden sm:block"}>
               <div className={`text-lg font-bold leading-tight ${isDirectoryPaletteRoute ? 'dir-brand-text' : 'text-orange-500'}`}>
                 YajaGon
               </div>
@@ -434,7 +438,7 @@ function NavigationContent() {
             <Link
               href="/negocios"
               className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                pathname === '/negocios'
+                isBusinessSection
                 ? (isDirectoryPaletteRoute ? 'dir-nav-current' : 'bg-orange-500 text-white')
                   : (isDirectoryPaletteRoute ? 'dir-brand-link' : 'text-gray-600 hover:bg-gray-100 hover:text-orange-500')
               }`}
@@ -487,6 +491,7 @@ function NavigationContent() {
                     <BsSearch className="text-gray-400 flex-shrink-0 text-sm" />
                     <input
                       type="text"
+                      aria-label="Buscar negocios"
                       placeholder="Buscar..."
                       value={searchTerm}
                       onChange={(e) => {
@@ -556,11 +561,11 @@ function NavigationContent() {
 
         {/* Mobile Search Bar con filtros */}
         {showSearch && (
-          <div className={`px-2 pt-2 md:hidden sm:px-4 ${pathname?.startsWith('/negocios') ? 'pb-3' : 'pb-0'}`}>
+          <div className={`pt-1 md:hidden ${isBusinessSection ? 'pb-3' : 'pb-0'}`}>
             
             {/* Filtros rápidos tipo chips - Solo en /negocios */}
-            {pathname?.startsWith('/negocios') && (
-              <div className="mt-2 flex gap-2 overflow-x-auto no-scrollbar pb-1">
+            {isBusinessSection && (
+              <div className="flex flex-wrap gap-2 pb-1">
                 <button
                   type="button"
                   onClick={() => setShowFiltersModal(true)}
@@ -667,7 +672,7 @@ function NavigationContent() {
           <Link
             href="/negocios"
             className={`flex flex-col items-center gap-1 py-2 px-2 rounded-lg text-xs font-medium transition-colors ${
-              pathname === '/negocios'
+              isBusinessSection
                 ? (isDirectoryPaletteRoute ? 'dir-nav-current' : 'bg-orange-500 text-white')
                 : (isDirectoryPaletteRoute ? 'dir-brand-link' : 'text-gray-600 hover:bg-gray-100 hover:text-orange-500')
             }`}

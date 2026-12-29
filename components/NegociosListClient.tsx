@@ -593,7 +593,7 @@ export default function NegociosListClient({
         )}
 
         <header className="mb-3">
-          <h1 className="sr-only">Negocios en Yajalón</h1>
+          <h1 className="dir-brand-text mb-2 text-2xl font-bold tracking-tight sm:text-3xl">Negocios en Yajalón</h1>
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <p className="dir-brand-text min-w-0 text-sm font-semibold" aria-live="polite" aria-atomic="true">
               {paginated.total} {paginated.total === 1 ? 'resultado' : 'resultados'}
@@ -607,7 +607,7 @@ export default function NegociosListClient({
                 onChange={(event) => updateFilters({ order: event.target.value === 'name' ? 'az' : event.target.value as SortMode }, { resetPage: true })}
                 className="dir-filter-input min-h-10 rounded-lg border border-slate-300 bg-white px-2.5 text-sm font-semibold"
               >
-                <option value="destacado">Destacados</option>
+                <option value="destacado">Relevancia</option>
                 <option value="rating">Mejor valorados</option>
                 <option value="name">Nombre (A-Z)</option>
                 <option value="recent">Nuevos</option>

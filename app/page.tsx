@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import CampaignOffersCarousel from "../components/CampaignOffersCarousel";
@@ -43,16 +44,22 @@ export default async function Home() {
 
   return (
     <main className="directory-palette min-h-screen bg-slate-50 text-slate-900">
-      <section className="border-b border-slate-200 bg-white px-4 pb-8 pt-6 sm:pb-12 sm:pt-10">
-        <div className="mx-auto max-w-5xl">
-          <p className="dir-brand-text text-sm font-semibold">Directorio local de Yajalón</p>
-          <h1 className="dir-brand-text mt-2 text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
-            ¿Qué buscas en Yajalón?
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">
-            Busca un negocio o entra por categoría.
-          </p>
-          <HomeSearchPanel categories={categories} />
+      <section className="border-b border-slate-200 bg-white px-4 pb-7 pt-6 sm:px-8 sm:py-12">
+        <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[1.1fr_0.9fr] lg:gap-12">
+          <div className="min-w-0">
+            <p className="dir-brand-text text-sm font-semibold">Directorio local de Yajalón</p>
+            <h1 className="dir-brand-text mt-2 text-[clamp(1.9rem,7.3vw,3.5rem)] font-bold leading-[1.07] tracking-tight">
+              ¿Qué buscas en Yajalón?
+            </h1>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">
+              Encuentra dónde comprar, comer o pedir a domicilio.
+            </p>
+            <HomeSearchPanel categories={categories} />
+          </div>
+          <div className="relative aspect-[2.05] overflow-hidden rounded-2xl bg-slate-100 lg:aspect-auto">
+            <Image src="/images/servicios-comercio-yajalon.webp" alt="Escena ilustrativa de una panadería de barrio"
+              fill sizes="(max-width: 1023px) 100vw, 42vw" className="object-cover object-[center_56%] lg:object-center" />
+          </div>
         </div>
       </section>
 
@@ -68,7 +75,6 @@ export default async function Home() {
       <section aria-labelledby="owners-heading" className="px-4 pb-10 pt-4 sm:pb-14">
         <div className="mx-auto flex max-w-6xl flex-col gap-5 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between sm:p-7">
           <div>
-            <p className="dir-brand-text text-xs font-semibold uppercase tracking-wide">Para negocios</p>
             <h2 id="owners-heading" className="dir-brand-text mt-1 text-xl font-bold sm:text-2xl">
               Registra tu negocio gratis
             </h2>

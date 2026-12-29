@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { Clock3, Grid2X2, Search, Truck } from "lucide-react";
 import type { ComponentType, SVGProps } from "react";
 
 type Props = {
@@ -8,36 +8,45 @@ type Props = {
 
 export default function HomeSearchPanel({ categories }: Props) {
   return (
-    <div id="buscar-negocios" className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:mt-6 sm:p-4">
-      <form action="/negocios" method="get" className="flex flex-col gap-2 sm:flex-row">
+    <div id="buscar-negocios" className="mt-5 sm:mt-6">
+      <form action="/negocios" method="get" className="flex gap-2">
         <label htmlFor="home-search" className="sr-only">Buscar negocios</label>
-        <div className="dir-search-control flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-lg border border-slate-300 bg-white px-4">
+        <div className="dir-search-control flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3">
           <Search className="h-5 w-5 shrink-0 text-slate-500" aria-hidden="true" />
           <input
             id="home-search"
             name="q"
             type="search"
-            placeholder="Ej. pollerías, tacos, café o farmacias"
+            placeholder="Busca un negocio"
             className="min-w-0 flex-1 bg-transparent text-base text-slate-900 outline-none placeholder:text-slate-500"
           />
         </div>
         <button
           type="submit"
-          className="dir-primary-action dir-focusable inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 py-3 text-sm font-semibold transition"
+          className="dir-primary-action dir-focusable inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition sm:px-6"
         >
-          Buscar <Search className="h-4 w-4" aria-hidden="true" />
+          Buscar
         </button>
       </form>
 
-      <nav aria-label="Accesos rápidos" className="mt-3 grid grid-cols-2 gap-2">
-        {[
-          ["Abierto ahora", "/negocios?quickFilter=open"],
-          ["Con entrega", "/negocios?quickFilter=delivery"],
-        ].map(([label, href]) => <Link key={label} href={href} className={`dir-focusable flex min-h-10 items-center justify-center rounded-lg border px-2 text-center text-xs font-semibold ${label === 'Abierto ahora' ? 'dir-open-chip' : 'dir-secondary-control'}`}>{label}</Link>)}
+      <nav aria-label="Accesos rápidos" className="mt-3 flex flex-wrap gap-2">
+        <Link href="/negocios?quickFilter=open" className="dir-focusable dir-open-chip inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold sm:text-sm">
+          <Clock3 aria-hidden="true" size={16} /> Abierto ahora
+        </Link>
+        <Link href="/negocios?quickFilter=delivery" className="dir-focusable dir-secondary-control inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold sm:text-sm">
+          <Truck aria-hidden="true" size={16} /> Con entrega
+        </Link>
       </nav>
-      <nav aria-label="Categorías" className="mt-5 grid grid-cols-3 gap-3 sm:grid-cols-6">
-        {categories.map((item) => <Link key={item.id} href={item.href} className="dir-focusable dir-secondary-control flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl border p-2 text-sm font-medium"><item.icon aria-hidden="true" className="h-6 w-6" />{item.label}</Link>)}
-        <Link href="/negocios" className="dir-focusable dir-secondary-control flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl border p-2 text-sm font-medium"><span aria-hidden="true" className="text-2xl">＋</span>Ver todas</Link>
+      <h2 id="home-categories" className="dir-brand-text mt-7 text-xl font-bold tracking-tight">Explora por categoría</h2>
+      <nav aria-labelledby="home-categories" className="mt-3 grid grid-cols-3 gap-2">
+        {categories.map((item) => (
+          <Link key={item.id} href={item.href} className="dir-focusable dir-secondary-control flex min-h-[4.25rem] flex-col items-center justify-center gap-1.5 rounded-xl border p-2 text-center text-sm font-semibold">
+            <item.icon aria-hidden="true" className="h-5 w-5 text-[#0f6b60]" />{item.label}
+          </Link>
+        ))}
+        <Link href="/negocios" className="dir-focusable dir-secondary-control flex min-h-[4.25rem] flex-col items-center justify-center gap-1.5 rounded-xl border p-2 text-center text-sm font-semibold">
+          <Grid2X2 aria-hidden="true" className="h-5 w-5 text-[#0f6b60]" />Ver todas
+        </Link>
       </nav>
     </div>
   );

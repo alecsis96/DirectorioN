@@ -2,17 +2,15 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Scoped only to the home, directory results, and their shared navigation. */
+/* Shared palette for the public directory. */
 .directory-palette {
-  --directory-navy: #17324d;
-  --directory-orange: #9a3412;
-  --directory-orange-hover: #7c2d12;
-  --directory-green: #166534;
-  --directory-green-hover: #14532d;
-  --directory-green-soft: #f0fdf4;
+  --directory-navy: #142b3e;
+  --directory-green: #0f6b60;
+  --directory-green-hover: #0c564e;
+  --directory-green-soft: #e8f4f0;
   --directory-neutral: #f8fafc;
   --directory-neutral-hover: #f1f5f9;
-  --directory-border: #cbd5e1;
+  --directory-border: #dee5eb;
   --directory-text: #1e293b;
   --directory-muted: #475569;
 }
@@ -71,12 +69,12 @@
 }
 
 .directory-palette .dir-primary-action {
-  background-color: var(--directory-orange);
+  background-color: var(--directory-green);
   color: #fff;
 }
 
 .directory-palette .dir-primary-action:hover {
-  background-color: var(--directory-orange-hover);
+  background-color: var(--directory-green-hover);
 }
 
 .directory-palette .dir-open-active,
@@ -92,7 +90,7 @@
 }
 
 .directory-palette .dir-open-chip {
-  border-color: #bbf7d0;
+  border-color: #bcded5;
   background-color: var(--directory-green-soft);
   color: var(--directory-green);
 }
@@ -129,6 +127,14 @@
 .directory-palette .dir-focusable:focus-visible {
   outline: 2px solid var(--directory-navy);
   outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  .directory-masthead {
+    background: var(--directory-navy);
+    border-color: var(--directory-navy);
+    box-shadow: none;
+  }
 }
 
 @keyframes slideDown {
