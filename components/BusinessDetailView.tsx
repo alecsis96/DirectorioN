@@ -646,7 +646,7 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
   const descriptionSnippet = description.slice(0, 160).replace(/\s+\S*$/, "").trimEnd();
   const hasLongDescription = directoryPage && description.length > 160;
   const detailSectionClass = directoryPage
-    ? "border-t border-slate-200 py-4"
+    ? "border-b border-slate-200 py-5 last:border-b-0"
     : "bg-white border border-gray-200 rounded-2xl shadow-sm p-4";
 
   const goBackToDirectory = () => {
@@ -812,17 +812,17 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
       )}
 
       {/* CONTENT SECTION - Padded business info */}
-      <div className={directoryPage ? "px-4 pb-4 sm:px-6" : "space-y-6 px-4 py-6"}>
+      <div className={directoryPage ? "space-y-4 px-4 pb-5 pt-4 sm:px-6 sm:pt-5" : "space-y-6 px-4 py-6"}>
         {/* HEADER CONTENT - Información Principal */}
         <section className={directoryPage
-          ? "relative"
+          ? "relative rounded-2xl border border-slate-200/80 bg-white shadow-sm"
           : `relative overflow-hidden rounded-2xl ${currentTheme.wrapper} ${plan === 'free' ? 'shadow-sm' : 'shadow-xl'}`}>
         {/* Efecto de brillo para premium */}
         {(plan === 'sponsor' || plan === 'featured') && (
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white to-transparent opacity-10 pointer-events-none" />
         )}
 
-        <div className={directoryPage ? "relative z-10 pb-3 pt-4" : "relative z-10 px-4 py-5"}>
+        <div className={directoryPage ? "relative z-10 p-4 sm:p-5" : "relative z-10 px-4 py-5"}>
           {/* NUEVO HEADER MEJORADO */}
           <div className="mb-3 flex min-w-0 items-start gap-3">
             <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
@@ -911,7 +911,7 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
           )}
 
           {/* WhatsApp destacado; llamada y acciones secundarias en una sola fila. */}
-          <div className="mb-3 flex flex-col gap-2">
+          <div className={directoryPage ? "flex flex-col gap-2" : "mb-3 flex flex-col gap-2"}>
             {whatsappHref && whatsappHref !== '#' && (
               <a
                 href={whatsappHref}
@@ -1071,42 +1071,53 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
             </div>
           )}
 
-          {/* Información adicional (dirección, horarios) */}
-          <div id="como-llegar-section" className={directoryPage
-            ? "mt-4 scroll-mt-24 space-y-2 border-t border-slate-200 pt-3 text-sm text-slate-700"
-            : "mt-6 scroll-mt-24 space-y-3 border-t border-gray-100 pt-4 text-sm text-gray-700"}>
-            {business.address && (
-              <div className="flex items-start gap-2">
-                <svg className="w-5 h-5 text-gray-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-                <div>
-                  {!directoryPage && <p className="font-semibold text-gray-900">Dirección</p>}
-                  <p className="text-gray-700">{business.address}</p>
+          {!directoryPage && (
+            <div id="como-llegar-section" className="mt-6 scroll-mt-24 space-y-3 border-t border-gray-100 pt-4 text-sm text-gray-700">
+              {business.address && (
+                <div className="flex items-start gap-2">
+                  <svg className="w-5 h-5 text-gray-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                  <div>
+                    <p className="font-semibold text-gray-900">Dirección</p>
+                    <p className="text-gray-700">{business.address}</p>
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            <BusinessHours hours={business.hours} horarios={business.horarios} />
+              <BusinessHours hours={business.hours} horarios={business.horarios} />
 
-            {directoryPage && canOfferInteractiveMap && (
-              <div className={business.address ? "pl-7" : undefined}>
-                <OnDemandBusinessMap business={business} apiKey={googleKey} externalHref={null}
-                  disabled={dataSaverEnabled} inline />
-              </div>
-            )}
-
-            {business.price && (
-              <p>
-                <strong>Precio:</strong> {business.price}
-              </p>
-            )}
-          </div>
+              {business.price && (
+                <p>
+                  <strong>Precio:</strong> {business.price}
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
       </section>
-      
+
+      {directoryPage && (
+        <section id="como-llegar-section" aria-label="Dirección y horario"
+          className="space-y-2 rounded-xl bg-slate-100/80 p-4 text-sm leading-5 text-slate-800 sm:px-5">
+          {(business.address || canOfferInteractiveMap) && (
+            <div className="flex items-start gap-3">
+              <MapPin size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-[#0f6b60]" />
+              <div className="min-w-0 flex-1">
+                {business.address && <p>{business.address}</p>}
+                {canOfferInteractiveMap && (
+                  <OnDemandBusinessMap business={business} apiKey={googleKey} externalHref={null} inline />
+                )}
+              </div>
+            </div>
+          )}
+          <BusinessHours hours={business.hours} horarios={business.horarios} compact />
+          {business.price && <p className="pl-8"><strong>Precio:</strong> {business.price}</p>}
+        </section>
+      )}
+
       {/* Modal de reporte */}
       {showReportModal && businessId && (
         <ReportBusinessModal

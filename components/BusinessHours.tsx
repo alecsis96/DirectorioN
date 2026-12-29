@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { Clock } from "lucide-react";
 import { getYajalonNow } from "../lib/yajalonTime";
 
 type StructuredHorario = {
@@ -8,12 +9,16 @@ type StructuredHorario = {
 };
 
 interface BusinessHoursProps {
+  compact?: boolean;
   hours?: string;
   horarios?: Record<string, StructuredHorario>;
 }
 
 type DailySlot = { open: number; close: number };
 type Schedule = Record<number, DailySlot[]>;
+
+const WEEKDAY_NAMES = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
 const DAY_DISPLAY = ["Dom", "Lun", "Mar", "Mi\u00E9", "Jue", "Vie", "S\u00E1b"];
 const DAY_KEY_MAP: Record<string, number> = {
@@ -254,10 +259,43 @@ const formatSummary = (schedule: Schedule) => {
   return entries.join("; ");
 };
 
-export default function BusinessHours({ hours, horarios }: BusinessHoursProps) {
+function formatDayHours(slots: DailySlot[] = []) {
+  return [...slots].sort((a, b) => a.open - b.open)
+    .map(({ open, close }) => `${formatTime(open)}–${formatTime(close)}`).join(", ") || "Cerrado";
+}
+
+export default function BusinessHours({ compact = false, hours, horarios }: BusinessHoursProps) {
   const { schedule, hasData } = useMemo(() => buildSchedule(hours, horarios), [hours, horarios]);
   const summary = useMemo(() => formatSummary(schedule), [schedule]);
   const status = useMemo(() => describeScheduleStatus(schedule, getYajalonNow()), [schedule]);
+
+  if (compact) {
+    const today = getYajalonNow().getDay();
+    return (
+      <div className="flex items-start gap-3">
+        <Clock size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-[#0f6b60]" />
+        <div className="min-w-0 flex-1">
+          <p><span className="font-semibold">{hasData ? "Hoy: " : ""}</span>{hasData ? formatDayHours(schedule[today]) : "Horario sin publicar"}</p>
+          {hasData && (
+            <details className="group">
+              <summary className="dir-focusable flex min-h-11 w-fit cursor-pointer list-none items-center rounded text-sm font-semibold text-[#0f6b60] hover:underline [&::-webkit-details-marker]:hidden">
+                <span className="group-open:hidden">Ver semana</span>
+                <span className="hidden group-open:inline">Ocultar semana</span>
+              </summary>
+              <dl className="divide-y divide-slate-200 border-t border-slate-200">
+                {WEEKDAY_ORDER.map((day) => (
+                  <div key={day} className="flex flex-wrap justify-between gap-x-2 py-2">
+                    <dt className={day === today ? "font-semibold" : undefined}>{WEEKDAY_NAMES[day]}</dt>
+                    <dd className="tabular-nums">{formatDayHours(schedule[day])}</dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   if (!hasData) {
     return (

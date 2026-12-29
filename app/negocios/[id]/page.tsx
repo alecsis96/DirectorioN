@@ -58,7 +58,7 @@ export default async function BusinessDetailAppPage({ params }: PageProps) {
   }
 
   return (
-    <main className="directory-palette min-h-[calc(100dvh-5rem)] bg-white text-slate-800 md:min-h-screen">
+    <main className="directory-palette min-h-[calc(100dvh-5rem)] bg-slate-50 text-slate-800 md:min-h-screen">
       <section className="max-w-5xl mx-auto">
         <BusinessDetailView business={business} directoryPage />
       </section>
