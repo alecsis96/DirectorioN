@@ -47,6 +47,7 @@ export default function AdminSidebar() {
     { section: true, label: 'Operación' },
     { href: '/admin', label: 'Panel', icon: BsBarChart, description: 'Inicio administrativo' },
     { href: '/admin/solicitudes', label: 'Solicitudes', icon: BsFileText, description: 'Revision y decisiones' },
+    { href: '/admin/importar-negocios', label: 'Importar negocios', icon: BsFileText, description: 'Revisar lotes del DENUE' },
     { href: '/admin/campaigns', label: 'Campañas', icon: BsMegaphone, description: 'Hero y ofertas activas' },
     { href: '/admin/businesses', label: 'Negocios', icon: BsShop, description: 'Lista y acciones clave' },
     { href: '/admin/alta-asistida', label: 'Alta asistida', icon: BsPencilSquare, description: 'Alta guiada' },

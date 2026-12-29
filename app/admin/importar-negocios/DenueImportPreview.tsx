@@ -1,0 +1,118 @@
+'use client';
+
+import { useState } from 'react';
+
+const states = {
+  candidato: 'Candidato a alta',
+  coincidencia_por_nombre: 'Coincidencia por nombre',
+  posible_coincidencia: 'Posible coincidencia',
+  sin_nombre_comercial: 'Sin nombre comercial',
+} as const;
+
+type State = keyof typeof states;
+type Row = { id: string; name: string; activity: string; address: string; state: State; match: string };
+
+function parsePreparedDenue(input: string): Row[] {
+  const records: string[][] = [];
+  let record: string[] = [];
+  let field = '';
+  let quoted = false;
+  const text = input.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n') + '\n';
+  for (let index = 0; index < text.length; index++) {
+    const char = text[index];
+    if (char === '"' && quoted && text[index + 1] === '"') {
+      field += '"';
+      index++;
+    } else if (char === '"' && (quoted || field === '')) {
+      quoted = !quoted;
+    } else if (!quoted && (char === ',' || char === '\n')) {
+      record.push(field.trim());
+      field = '';
+      if (char === '\n') {
+        if (record.some(Boolean)) records.push(record);
+        record = [];
+      }
+    } else {
+      field += char;
+    }
+  }
+
+  const [headers, ...rows] = records;
+  const fields = ['denue_id', 'nombre_comercial', 'actividad_inegi', 'direccion', 'estado_revision', 'coincidencia_yajagon'];
+  const indexes = fields.map((name) => headers?.indexOf(name) ?? -1);
+  if (quoted || indexes.includes(-1) || !rows.length) throw new Error('Selecciona un CSV preparado del DENUE.');
+  const ids = new Set<string>();
+  return rows.map((values, index) => {
+    const [id, name, activity, address, state, match] = indexes.map((column) => values[column]);
+    if (values.length !== headers.length || !/^\d+$/.test(id) || ids.has(id) || !Object.hasOwn(states, state)) {
+      throw new Error(`Revisa la fila ${index + 2}. Falta un dato válido o el identificador se repite.`);
+    }
+    ids.add(id);
+    return { id, name, activity, address, state: state as State, match };
+  });
+}
+
+export default function DenueImportPreview() {
+  const [rows, setRows] = useState<Row[]>([]);
+  const [state, setState] = useState<State | 'all'>('all');
+  const [error, setError] = useState('');
+  const [reading, setReading] = useState(false);
+  const filtered = state === 'all' ? rows : rows.filter((row) => row.state === state);
+
+  return (
+    <section className="mx-auto max-w-5xl space-y-5">
+      <header>
+        <h1 className="text-2xl font-bold text-slate-900">Importar negocios</h1>
+        <p className="mt-1 text-sm text-slate-600">Revisa un CSV preparado del DENUE. Esta vista previa no guarda ni publica fichas.</p>
+      </header>
+      <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <label className="block text-sm font-semibold" htmlFor="denue-file">Archivo CSV del DENUE</label>
+        <input id="denue-file" type="file" accept=".csv,text/csv" disabled={reading} className="mt-2 block w-full text-sm"
+          onChange={async (event) => {
+            const file = event.currentTarget.files?.[0];
+            setError('');
+            setRows([]);
+            setState('all');
+            if (!file) return;
+            setReading(true);
+            try {
+              if (file.size > 2 * 1024 * 1024) throw new Error('El archivo debe pesar menos de 2 MB.');
+              setRows(parsePreparedDenue(await file.text()));
+            } catch (problem) {
+              setError(problem instanceof Error ? problem.message : 'No se pudo leer el archivo.');
+            } finally {
+              setReading(false);
+            }
+          }} />
+        {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+      </div>
+      {rows.length > 0 && (
+        <div className="space-y-3">
+          <label className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+            Estado
+            <select className="rounded-lg border border-slate-300 bg-white p-2" value={state}
+              onChange={(event) => setState(event.target.value as State | 'all')}>
+              <option value="all">Todos ({rows.length})</option>
+              {Object.entries(states).map(([value, label]) => (
+                <option key={value} value={value}>{label} ({rows.filter((row) => row.state === value).length})</option>
+              ))}
+            </select>
+          </label>
+          <p aria-live="polite" className="text-sm text-slate-600">
+            {filtered.length > 50 ? `Primeros 50 de ${filtered.length} registros.` : `${filtered.length} registros.`}
+          </p>
+          <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
+            {filtered.slice(0, 50).map((row) => (
+              <li key={row.id} className="space-y-1 p-4 text-sm text-slate-700">
+                <p className="font-semibold text-slate-900">{row.name || 'Sin nombre comercial'}</p>
+                <p>{[row.activity, row.address].filter(Boolean).join(' · ')}</p>
+                <p>{states[row.state]}{row.match && ` · ${row.match}`}</p>
+                {row.state === "candidato" && <p className="text-slate-500">Propiedad y actividad sin confirmar</p>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
