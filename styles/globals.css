@@ -129,6 +129,21 @@
   outline-offset: 2px;
 }
 
+.directory-palette .detail-header-action {
+  border-color: transparent;
+  background: transparent;
+  color: #fff;
+}
+
+.directory-palette .detail-header-action:hover {
+  background: rgb(255 255 255 / 10%);
+}
+
+.directory-palette .detail-header-action:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+
 @media (max-width: 767px) {
   .directory-masthead {
     background: var(--directory-navy);

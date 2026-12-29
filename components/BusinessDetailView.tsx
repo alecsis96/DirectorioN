@@ -10,7 +10,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { MapPin } from "lucide-react";
+import { ArrowLeft, Flag, MapPin, MoreVertical } from "lucide-react";
 import { FaMotorcycle } from "react-icons/fa";
 
 import dynamic from "next/dynamic";
@@ -105,7 +105,6 @@ interface Props {
 
 
 export default function BusinessDetailView({ business, onGalleryStateChange, directoryPage = false }: Props) {
-  const [coverFailed, setCoverFailed] = useState(false);
   const router = useRouter();
   const businessId = typeof business.id === "string" ? business.id : undefined;
 
@@ -127,17 +126,13 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
       );
     }
 
-    [business.image1, business.image2, business.image3]
+    [business.image1, business.image2, business.image3, directoryPage ? business.coverUrl : undefined]
       .filter((u): u is string => typeof u === "string" && /^https?:\/\//i.test(u.trim()))
       .forEach((u) => urls.push(u.trim()));
 
     const unique = Array.from(new Set(urls));
     return unique.slice(0, 10);
-  }, [business]);
-
-  const directoryCover = [business.coverUrl, ...allGalleryImages].find(
-    (url): url is string => typeof url === "string" && /^https?:\/\//i.test(url.trim()),
-  );
+  }, [business, directoryPage]);
 
   const galleryItems = useMemo<ReactImageGalleryItem[]>(() => {
     return allGalleryImages.map((url) => ({ original: url, thumbnail: url }));
@@ -658,14 +653,63 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
         dangerouslySetInnerHTML={{ __html: JSON.stringify(ldLocalBusiness) }}
       />
 
-      <div className="mx-auto flex max-w-5xl px-4 pt-3">
-        <button type="button" onClick={goBackToDirectory} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-700" aria-label="Volver a negocios">
-          <span aria-hidden="true">←</span> Volver a negocios
-        </button>
-      </div>
+      {directoryPage ? (
+        <header className="relative z-20 grid min-h-14 grid-cols-[1fr_auto_1fr] items-center gap-1 bg-[#142b3e] px-2 text-white sm:px-4">
+          <button type="button" onClick={goBackToDirectory} aria-label="Volver a negocios"
+            className="inline-flex min-h-11 items-center justify-self-start gap-1 rounded-lg px-1 text-xs font-semibold hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white sm:gap-2 sm:text-sm">
+            <ArrowLeft size={18} aria-hidden="true" /> Negocios
+          </button>
+          <span className="text-sm font-bold tracking-tight sm:text-base">YajaGon</span>
+          <div className="flex items-center justify-self-end">
+            <ShareButton business={business} source="detail" iconOnly className="detail-header-action" />
+            {(!canManage || facebookHref) && (
+              <details
+                className="relative"
+                onBlur={(event) => {
+                  if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== "Escape" || !event.currentTarget.open) return;
+                  event.stopPropagation();
+                  event.currentTarget.open = false;
+                  event.currentTarget.querySelector("summary")?.focus();
+                }}
+              >
+                <summary aria-label="Más opciones"
+                  className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-lg hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white [&::-webkit-details-marker]:hidden">
+                  <MoreVertical size={20} aria-hidden="true" />
+                </summary>
+                <div className="absolute right-0 top-full mt-1 min-w-max rounded-xl border border-slate-200 bg-white p-1 text-sm font-medium text-slate-800 shadow-lg">
+                  {facebookHref && (
+                    <a href={facebookHref} target="_blank" rel="noopener noreferrer" onClick={() => trackDetailCTA('facebook')}
+                      className="dir-focusable flex min-h-11 items-center gap-2 rounded-lg px-3 hover:bg-slate-100">
+                      <FacebookIcon className="h-4 w-4" /> Abrir Facebook
+                    </a>
+                  )}
+                  {!canManage && (
+                    <button type="button" onClick={(event) => {
+                      const menu = event.currentTarget.closest("details");
+                      if (menu) menu.open = false;
+                      setShowReportModal(true);
+                    }} className="dir-focusable flex min-h-11 w-full items-center gap-2 rounded-lg px-3 hover:bg-slate-100">
+                      <Flag size={16} aria-hidden="true" /> Reportar un problema
+                    </button>
+                  )}
+                </div>
+              </details>
+            )}
+          </div>
+        </header>
+      ) : (
+        <div className="mx-auto flex max-w-5xl px-4 pt-3">
+          <button type="button" onClick={goBackToDirectory} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-700" aria-label="Volver a negocios">
+            <span aria-hidden="true">←</span> Volver a negocios
+          </button>
+        </div>
+      )}
 
       {/* FULL BLEED IMAGE HEADER - Edge-to-edge for sponsor and featured plans */}
-      {(plan === 'sponsor' || plan === 'featured') && (
+      {!directoryPage && (plan === 'sponsor' || plan === 'featured') && (
         <div className={`relative w-full ${
           plan === 'sponsor' && allGalleryImages.length > 1 
             ? 'aspect-square md:h-96' 
@@ -766,14 +810,6 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white to-transparent opacity-10 pointer-events-none" />
         )}
 
-        {directoryPage && plan === 'free' && directoryCover && !coverFailed && !dataSaverEnabled ? (
-          <img
-            src={directoryCover}
-            alt={`Foto de ${business.name}`}
-            className="aspect-[2.25] w-full border-b border-slate-200 object-cover sm:max-h-56"
-            onError={() => setCoverFailed(true)}
-          />
-        ) : null}
         <div className="px-4 py-5 relative z-10">
           {/* NUEVO HEADER MEJORADO */}
           <div className="mb-3 flex min-w-0 items-start gap-3">
@@ -880,18 +916,13 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
               </a>
             )}
             
-            {directoryPage && hasMapLink ? (
-              <a href={mapHref} target="_blank" rel="noopener noreferrer" onClick={() => trackDetailCTA('maps')}
-                className="dir-secondary-action dir-focusable flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 font-semibold">
-                <MapPin size={18} aria-hidden="true" /> Cómo llegar
-              </a>
-            ) : null}
-
-            <div data-detail-actions-row="true" className="flex flex-wrap items-center gap-1 sm:gap-2">
+            <div data-detail-actions-row="true" className={directoryPage ? "flex gap-2" : "flex flex-wrap items-center gap-1 sm:gap-2"}>
               {callHref ? (
                 <a
                   href={callHref}
-                  className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-2.5 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-700 sm:px-3"
+                  className={directoryPage
+                    ? "dir-secondary-action dir-focusable inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-semibold"
+                    : "inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-2.5 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-700 sm:px-3"}
                   aria-label={`Llamar a ${business.name}`}
                   onClick={() => trackDetailCTA('call')}
                 >
@@ -901,33 +932,43 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
                   Llamar
                 </a>
               ) : null}
-              <ShareButton business={business} source="detail" iconOnly className="h-11 w-11 shrink-0 rounded-lg px-0" />
-              {facebookHref ? (
-                <a
-                  href={facebookHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-700"
-                  aria-label={`Abrir Facebook de ${business.name}`}
-                  title="Facebook verificado"
-                  onClick={() => trackDetailCTA('facebook')}
-                >
-                  <FacebookIcon className="h-4 w-4" />
+              {directoryPage && hasMapLink ? (
+                <a href={mapHref} target="_blank" rel="noopener noreferrer" onClick={() => trackDetailCTA('maps')}
+                  className="dir-secondary-action dir-focusable flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-semibold">
+                  <MapPin size={18} aria-hidden="true" /> Cómo llegar
                 </a>
               ) : null}
-              {!canManage ? (
-                <button
-                  type="button"
-                  onClick={() => setShowReportModal(true)}
-                  className="ml-auto inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-700"
-                  aria-label={`Reportar problema con ${business.name}`}
-                  title="Reportar problema"
-                >
-                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2-2zm9-13.5V9" />
-                  </svg>
-                </button>
-              ) : null}
+              {!directoryPage && (
+                <>
+                  <ShareButton business={business} source="detail" iconOnly className="h-11 w-11 shrink-0 rounded-lg px-0" />
+                  {facebookHref ? (
+                    <a
+                      href={facebookHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-700"
+                      aria-label={`Abrir Facebook de ${business.name}`}
+                      title="Facebook verificado"
+                      onClick={() => trackDetailCTA('facebook')}
+                    >
+                      <FacebookIcon className="h-4 w-4" />
+                    </a>
+                  ) : null}
+                  {!canManage ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowReportModal(true)}
+                      className="ml-auto inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-700"
+                      aria-label={`Reportar problema con ${business.name}`}
+                      title="Reportar problema"
+                    >
+                      <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2-2zm9-13.5V9" />
+                      </svg>
+                    </button>
+                  ) : null}
+                </>
+              )}
             </div>
           </div>
 
@@ -957,67 +998,70 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
           )}
 
           {/* CHIPS DE NAVEGACIÓN RÁPIDA */}
-          <div className={`flex gap-2 pb-2 mt-5 border-t border-gray-100 pt-4 -mx-4 px-4 ${directoryPage ? "flex-wrap" : "overflow-x-auto scrollbar-hide"}`}>
-            <button
-              onClick={() => document.getElementById('descripcion-section')?.scrollIntoView({ behavior: 'smooth' })}
-              className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium transition-colors"
-            >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h7" />
-              </svg>
-              Descripción
-            </button>
-            {showOrderCart && (
+          {!directoryPage && (
+            <div className="flex gap-2 pb-2 mt-5 border-t border-gray-100 pt-4 -mx-4 px-4 overflow-x-auto scrollbar-hide">
               <button
-                onClick={() => document.getElementById('pedido-section')?.scrollIntoView({ behavior: 'smooth' })}
-                className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-sm font-medium transition-colors"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2m0 0L7 13h10l2-8H5.4m0 0L4.2 9M7 16a1 1 0 100 2 1 1 0 000-2zm10 0a1 1 0 100 2 1 1 0 000-2z" />
-                </svg>
-                Pedidos
-              </button>
-            )}
-            {/* Chip de navegación a la ubicación, incluso si el mapa interactivo no está disponible */}
-            {hasMapLink && (
-              <button
-                onClick={() => document.getElementById('como-llegar-section')?.scrollIntoView({ behavior: 'smooth' })}
+                onClick={() => document.getElementById('descripcion-section')?.scrollIntoView({ behavior: 'smooth' })}
                 className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium transition-colors"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h7" />
                 </svg>
-                {directoryPage ? "Ubicación" : "Cómo llegar"}
+                Descripción
               </button>
-            )}
-            {/* Chip Galería - Visible si el negocio tiene fotos */}
-            {allGalleryImages.length > 0 && !dataSaverEnabled && (
-              <button
-                onClick={() => document.getElementById('galeria-section')?.scrollIntoView({ behavior: 'smooth' })}
-                className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium transition-colors"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                </svg>
-                Galería
-              </button>
-            )}
-            {/* Chip Reseñas - solo si hay reseñas o el usuario puede dejar una */}
-            {(reviews.length > 0 || user) && (
-              <button
-                onClick={() => document.getElementById('resenas-section')?.scrollIntoView({ behavior: 'smooth' })}
-                className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium transition-colors"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
-                </svg>
-                Reseñas
-              </button>
-            )}
-          </div>
+              {showOrderCart && (
+                <button
+                  onClick={() => document.getElementById('pedido-section')?.scrollIntoView({ behavior: 'smooth' })}
+                  className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-sm font-medium transition-colors"
+                >
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2m0 0L7 13h10l2-8H5.4m0 0L4.2 9M7 16a1 1 0 100 2 1 1 0 000-2zm10 0a1 1 0 100 2 1 1 0 000-2z" />
+                  </svg>
+                  Pedidos
+                </button>
+              )}
+              {/* Chip de navegación a la ubicación, incluso si el mapa interactivo no está disponible */}
+              {hasMapLink && (
+                <button
+                  onClick={() => document.getElementById('como-llegar-section')?.scrollIntoView({ behavior: 'smooth' })}
+                  className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium transition-colors"
+                >
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+                  </svg>
+                  Cómo llegar
+                </button>
+              )}
+              {/* Chip Galería - Visible si el negocio tiene fotos */}
+              {allGalleryImages.length > 0 && !dataSaverEnabled && (
+                <button
+                  onClick={() => document.getElementById('galeria-section')?.scrollIntoView({ behavior: 'smooth' })}
+                  className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium transition-colors"
+                >
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                  Galería
+                </button>
+              )}
+              {/* Chip Reseñas - solo si hay reseñas o el usuario puede dejar una */}
+              {(reviews.length > 0 || user) && (
+                <button
+                  onClick={() => document.getElementById('resenas-section')?.scrollIntoView({ behavior: 'smooth' })}
+                  className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium transition-colors"
+                >
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
+                  </svg>
+                  Reseñas
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Información adicional (dirección, horarios) */}
           <div id="como-llegar-section" className="mt-6 scroll-mt-24 space-y-3 border-t border-gray-100 pt-4 text-sm text-gray-700">
+            {directoryPage && <h2 className="dir-brand-text text-lg font-bold">Información</h2>}
             {business.address && (
               <div className="flex items-start gap-2">
                 <svg className="w-5 h-5 text-gray-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1077,7 +1121,7 @@ export default function BusinessDetailView({ business, onGalleryStateChange, dir
 
       {/* Galería de Fotos - Condicional por plan */}
       <section id="galeria-section" className="bg-white border border-gray-200 rounded-2xl shadow-sm p-4">
-        <h2 className="text-xl font-semibold text-gray-900 mb-4">📷 Galería de Fotos</h2>
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">{directoryPage ? "Galería" : "📷 Galería de Fotos"}</h2>
         
         {/* Plan FREE: Galería bloqueada con mensaje motivacional */}
         {plan === 'free' && 'galleryBlockTitle' in detailTokens && detailTokens.showGalleryBlock ? (

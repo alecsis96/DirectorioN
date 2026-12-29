@@ -152,7 +152,8 @@ function NavigationContent() {
   // Determinar si mostrar el buscador basado en la ruta
   // Home uses its inline search panel; the directory uses the global search.
   const showSearch = pathname === '/negocios';
-  const isBusinessSection = pathname === '/negocios' || pathname?.startsWith('/negocios/');
+  const isBusinessDetail = pathname?.startsWith('/negocios/');
+  const isBusinessSection = showSearch || isBusinessDetail;
   const isDirectoryPaletteRoute = pathname === '/' || isBusinessSection;
 
   // Detectar scroll para ocultar/mostrar navegación
@@ -292,7 +293,7 @@ function NavigationContent() {
 
   return (
     <div className={isDirectoryPaletteRoute ? 'directory-palette' : undefined}>
-      <nav className={`sticky top-0 z-50 bg-white border-b border-gray-200 shadow-sm transition-transform duration-300 ${isDirectoryPaletteRoute ? "directory-masthead" : ""} ${isVisible ? 'translate-y-0' : '-translate-y-full'}`}>
+      <nav className={`${isBusinessDetail ? "hidden md:block" : ""} sticky top-0 z-50 bg-white border-b border-gray-200 shadow-sm transition-transform duration-300 ${isDirectoryPaletteRoute ? "directory-masthead" : ""} ${isVisible ? 'translate-y-0' : '-translate-y-full'}`}>
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex h-14 items-center justify-between gap-2 md:h-16">
           {/* Logo */}
