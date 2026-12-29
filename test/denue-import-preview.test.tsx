@@ -1,7 +1,13 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import DenueImportPreview from '../app/admin/importar-negocios/DenueImportPreview';
+
+vi.mock('../app/admin/importar-negocios/actions', () => ({
+  listDenueBatches: vi.fn(),
+  openDenueBatch: vi.fn(),
+  saveDenueBatch: vi.fn(),
+}));
 
 const headers = 'denue_id,nombre_comercial,actividad_inegi,direccion,estado_revision,coincidencia_yajagon';
 
