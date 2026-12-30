@@ -654,7 +654,7 @@ function BusinessWizardProInner({
           <Field label={publicApplicationV2Enabled ? "Tu nombre (opcional)" : "Nombre"} htmlFor="owner-name" error={formState.errors.ownerName?.message}>
             <input
               id="owner-name"
-              className="input"
+              className={registrationInputClass}
               placeholder="Ej: Juan Pérez"
               {...register("ownerName", { required: publicApplicationV2Enabled ? false : "Ingresa tu nombre" })}
             />
@@ -664,7 +664,7 @@ function BusinessWizardProInner({
           <Field label="Correo" htmlFor="owner-email" error={formState.errors.ownerEmail?.message}>
             <input
               id="owner-email"
-              className="input"
+              className={registrationInputClass}
               type="email"
               placeholder="correo@gmail.com"
               {...register("ownerEmail", {
@@ -680,7 +680,7 @@ function BusinessWizardProInner({
           <Field label={publicApplicationV2Enabled ? "Teléfono privado (opcional)" : "Teléfono"} htmlFor="owner-phone" error={formState.errors.ownerPhone?.message}>
             <input
               id="owner-phone"
-              className="input"
+              className={registrationInputClass}
               type="tel"
               inputMode="tel"
               placeholder="9611234567"
@@ -695,13 +695,13 @@ function BusinessWizardProInner({
         );
 
         const ownerFields = (
-          <Group title="Tus datos" description={publicApplicationV2Enabled
+          <Group title="Tus datos" plain={publicApplicationV2Enabled} description={publicApplicationV2Enabled
             ? "Te avisaremos por correo. Tus datos personales quedan privados."
             : "Usaremos estos datos para avisarte sobre tu solicitud."}>
             {publicApplicationV2Enabled ? <>
               {ownerEmailField}
-              <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-gray-700">
-                <input type="checkbox" checked={wantsWhatsappUpdates}
+              <label className="flex min-h-11 items-center gap-3 rounded-lg bg-teal-50 px-3 py-2 text-sm font-medium text-slate-800">
+                <input type="checkbox" checked={wantsWhatsappUpdates} className="h-4 w-4 shrink-0 accent-teal-700"
                   onChange={({ target }) => {
                     setWantsWhatsappUpdates(target.checked);
                     if (!target.checked) resetField('whatsappUpdatePhone');
@@ -710,7 +710,7 @@ function BusinessWizardProInner({
               </label>
               {wantsWhatsappUpdates && (
                 <Field label="Número para avisos por WhatsApp" htmlFor="whatsapp-update-phone" error={formState.errors.whatsappUpdatePhone?.message}>
-                  <input id="whatsapp-update-phone" className="input" type="tel" inputMode="tel" autoComplete="tel"
+                  <input id="whatsapp-update-phone" className={registrationInputClass} type="tel" inputMode="tel" autoComplete="tel"
                     {...register('whatsappUpdatePhone', {
                       required: 'Ingresa el número para WhatsApp',
                       validate: (value) => /^\+?\d{10,15}$/.test(value.trim().replace(/[\s().-]/g, '')) || 'Ingresa un número válido',
@@ -730,11 +730,11 @@ function BusinessWizardProInner({
         );
 
         const businessFields = (
-            <Group title="Tu negocio">
+            <Group title="Tu negocio" plain={publicApplicationV2Enabled}>
               <Field label="Nombre del negocio" htmlFor="business-name" error={formState.errors.businessName?.message}>
                 <input 
                   id="business-name"
-                  className="input" 
+                  className={registrationInputClass}
                   placeholder="Ej: Restaurante El Sabor" 
                   {...register("businessName", { required: "Ingresa el nombre del negocio" })} 
                 />
@@ -746,7 +746,7 @@ function BusinessWizardProInner({
                 <Field label="¿Qué ofrece tu negocio?" htmlFor="business-category-type" error={formState.errors.categoryId?.message}>
                   <Controller name="categoryId" control={control} rules={{ required: 'Selecciona un tipo de negocio' }}
                     render={({ field }) => (
-                      <select {...field} id="business-category-type" className="input bg-white"
+                      <select {...field} id="business-category-type" className={registrationInputClass}
                         onChange={(event) => {
                           const category = CATEGORIES.find((item) => item.id === event.target.value);
                           field.onChange(category?.id || '');
@@ -776,7 +776,7 @@ function BusinessWizardProInner({
                         <select
                           {...field}
                           id="business-category-group"
-                          className="input appearance-none bg-white"
+                          className={registrationInputClass}
                           onChange={(event) => {
                             field.onChange(event.target.value as CategoryGroupId);
                             setValue('categoryId', '');
@@ -805,7 +805,7 @@ function BusinessWizardProInner({
                           <select
                             {...field}
                             id="business-category-type"
-                            className="input appearance-none bg-white"
+                            className={registrationInputClass}
                             disabled={!watchedGroupId}
                             onChange={(event) => {
                               const categoryId = event.target.value;
@@ -831,7 +831,7 @@ function BusinessWizardProInner({
                 <Field label={"Contacto del negocio"} htmlFor="business-contact" error={formState.errors.phone?.message}>
                   <input
                     id="business-contact"
-                    className="input"
+                    className={registrationInputClass}
                     type="tel"
                     inputMode="tel"
                     placeholder="9611234567"
@@ -842,7 +842,7 @@ function BusinessWizardProInner({
 
               {!publicApplicationV2Enabled && (
                 <Field label="WhatsApp del negocio" htmlFor="business-whatsapp">
-                  <input id="business-whatsapp" className="input" {...register('whatsapp')} />
+                  <input id="business-whatsapp" className={registrationInputClass} {...register('whatsapp')} />
                 </Field>
               )}
             </Group>
@@ -875,7 +875,7 @@ function BusinessWizardProInner({
                 <Field label={"Teléfono público (opcional)"} htmlFor="business-contact" error={formState.errors.phone?.message}>
                   <input
                     id="business-contact"
-                    className="input"
+                    className={registrationInputClass}
                     type="tel"
                     inputMode="tel"
                     placeholder="9611234567"
@@ -907,7 +907,9 @@ function BusinessWizardProInner({
 
         return (
           <div className="grid gap-4">
-            {publicApplicationV2Enabled ? <>{businessFields}{ownerFields}{publicContactFields}</> : <>{ownerFields}{businessFields}</>}
+            {publicApplicationV2Enabled
+              ? <>{businessFields}<div className="border-t border-slate-200 pt-4">{ownerFields}</div>{publicContactFields}</>
+              : <>{ownerFields}{businessFields}</>}
           </div>
         );
       }
@@ -986,8 +988,14 @@ function BusinessWizardProInner({
     <div className="mx-auto max-w-3xl space-y-4 sm:space-y-5">
       <header className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-[#38761D]">{publicApplicationV2Enabled ? 'Registra tu negocio gratis' : 'Registra tu negocio'}</h1>
-          <p className="mt-1 text-sm text-gray-600">Envía tus datos en dos pasos. Cuando aprobemos la solicitud, podrás completar tu ficha.</p>
+          <h1 className="text-[clamp(1.65rem,6vw,2.25rem)] font-bold leading-tight tracking-tight text-slate-900">
+            {publicApplicationV2Enabled ? 'Registra tu negocio gratis' : 'Registra tu negocio'}
+          </h1>
+          <p className="mt-2 max-w-lg text-sm leading-relaxed text-slate-600">
+            {publicApplicationV2Enabled
+              ? 'Empieza con tres datos. Te avisaremos cuando puedas completar tu ficha.'
+              : 'Envía tus datos en dos pasos. Cuando aprobemos la solicitud, podrás completar tu ficha.'}
+          </p>
         </div>
       </header>
 
@@ -1105,12 +1113,14 @@ function BusinessWizardProInner({
             <button
               type="button"
               onClick={() => completed && setCurrentStep(s.key)}
+              aria-current={active ? "step" : undefined}
+              disabled={!completed}
               className={`flex flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left text-sm font-semibold transition ${
                 active
-                  ? "bg-[#38761D]/10 text-[#38761D]"
+                  ? "bg-teal-50 text-teal-800"
                   : completed
-                  ? "text-[#38761D] hover:bg-[#38761D]/5 cursor-pointer"
-                  : "text-gray-400 cursor-not-allowed"
+                  ? "text-teal-800 hover:bg-teal-50"
+                  : "text-slate-500"
               }`}
             >
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-current/10 text-xs">{index + 1}</span>
@@ -1273,7 +1283,7 @@ function BusinessWizardProInner({
                 (!publicApplicationV2Enabled && emailVerificationRequired) ||
                 isRedirecting
               }
-              className="min-h-11 rounded-lg bg-[#38761D] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#2f5a1a] hover:shadow-lg disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+              className="min-h-11 rounded-lg bg-teal-800 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isRedirecting ? (
                 <span className="flex items-center gap-2">
@@ -1300,10 +1310,12 @@ function BusinessWizardProInner({
 }
 
 // ---------- Subcomponentes UI ----------
-function Group({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+const registrationInputClass = "block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base font-normal text-slate-900 placeholder:text-slate-500 focus-visible:border-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700/30 sm:text-sm";
+
+function Group({ title, description, children, plain = false }: { title: string; description?: string; children: React.ReactNode; plain?: boolean }) {
   return (
-    <fieldset className="rounded-2xl border border-gray-100 bg-gray-50/80 p-4">
-      <legend className="px-2 text-sm font-bold text-gray-800">
+    <fieldset className={plain ? "min-w-0" : "rounded-2xl border border-gray-100 bg-gray-50/80 p-4"}>
+      <legend className={plain ? "mb-3 text-base font-semibold text-slate-900" : "px-2 text-sm font-bold text-gray-800"}>
         {title}
       </legend>
       {description ? <p className="mb-3 text-xs text-gray-600">{description}</p> : null}
@@ -1318,17 +1330,7 @@ function Field({ label, htmlFor, error, children }: { label: string; htmlFor: st
       <label htmlFor={htmlFor}>{label}</label>
       <div className="mt-1">{children}</div>
       {error ? <span className="mt-1 block text-xs text-red-500">{error}</span> : null}
-      <style jsx>{`
-        .input {
-          @apply block min-h-11 w-full rounded-lg border border-gray-300 px-3 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-[#38761D]/40 sm:text-sm;
-        }
-        .textarea {
-          @apply block w-full rounded border border-gray-200 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#38761D]/40;
-        }
-        .switch {
-          @apply inline-flex items-center gap-2 text-sm;
-        }
-      `}</style>
+
     </div>
   );
 }
