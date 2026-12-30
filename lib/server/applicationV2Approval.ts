@@ -101,7 +101,7 @@ function nextClaimVersion(guardData: Record<string, unknown> | undefined, claimD
   return Math.max(Number(guardData?.version) || 0, 0, ...versions) + 1;
 }
 
-function buildOwnerlessBusiness(applicationId: string, application: ApplicationV2, now: Date) {
+export function buildOwnerlessBusiness(applicationId: string, application: ApplicationV2, now: Date) {
   const source = application.business;
   const business: Record<string, unknown> = {
     name: source.businessName,

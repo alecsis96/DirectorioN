@@ -228,6 +228,7 @@ function usePlacesAutocomplete(
 // ---------- Componente principal ----------
 type BusinessWizardProps = {
   publicApplicationV2Enabled?: boolean;
+  ownerDraftActivationEnabled?: boolean;
   turnstileMode?: PublicApplicationTurnstileMode;
   turnstileSiteKey?: string;
 };
@@ -251,6 +252,7 @@ function createBrowserIdempotencyKey(): string {
 
 function BusinessWizardProInner({
   publicApplicationV2Enabled = false,
+  ownerDraftActivationEnabled = false,
   turnstileMode = 'off',
   turnstileSiteKey = '',
 }: BusinessWizardProps) {
@@ -965,8 +967,16 @@ function BusinessWizardProInner({
         <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700">Solicitud recibida</p>
         <h1 className="mt-2 text-3xl font-bold text-gray-900">Gracias. Ya recibimos tu solicitud.</h1>
         <p className="mt-4 text-gray-700">
-          La revisaremos en un plazo estimado de <strong>24–48 horas</strong> y te avisaremos por correo.
+          {ownerDraftActivationEnabled
+            ? 'Entra con el mismo correo para continuar con tu borrador. Si la solicitud necesita una revisión inicial, te avisaremos.'
+            : <>La revisaremos en un plazo estimado de <strong>24–48 horas</strong> y te avisaremos por correo.</>}
         </p>
+        {ownerDraftActivationEnabled && (
+          <a href={`/continuar-registro?folio=${encodeURIComponent(publicConfirmation.folio)}`}
+            className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-teal-800 px-4 text-sm font-semibold text-white">
+            Continuar con mi borrador
+          </a>
+        )}
         <dl className="mt-6 grid gap-3 rounded-xl bg-gray-50 p-4 text-sm">
           <div>
             <dt className="font-medium text-gray-500">Correo de contacto</dt>

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { connection } from 'next/server';
 
 import BusinessWizard from '../../components/BusinessWizard';
-import { PUBLIC_APPLICATION_V2_ENABLED } from '../../lib/featureFlags';
+import { OWNER_DRAFT_ACTIVATION_ENABLED, PUBLIC_APPLICATION_V2_ENABLED } from '../../lib/featureFlags';
 
 export const metadata: Metadata = {
   title: 'Registro de negocio | Directorio',
@@ -21,6 +21,7 @@ export default async function RegistroNegocioPage() {
       <section className="mx-auto max-w-5xl">
         <BusinessWizard
           publicApplicationV2Enabled={PUBLIC_APPLICATION_V2_ENABLED}
+          ownerDraftActivationEnabled={OWNER_DRAFT_ACTIVATION_ENABLED}
           turnstileMode={turnstileMode}
           turnstileSiteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ''}
         />

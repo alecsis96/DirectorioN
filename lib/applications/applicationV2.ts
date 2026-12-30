@@ -131,6 +131,7 @@ export const ApplicationV2Schema = z
     createdAt: persistedTimestampSchema,
     updatedAt: persistedTimestampSchema,
     approvedAt: persistedTimestampSchema.optional(),
+    draftActivatedBy: z.string().trim().min(1).max(128).optional(),
     approvedBy: z.string().trim().min(1).max(128).optional(),
     ownershipInvitationStatus: OwnershipInvitationStatusSchema.optional(),
     ownershipInvitationOutboxId: z.string().trim().min(1).max(128).optional(),
