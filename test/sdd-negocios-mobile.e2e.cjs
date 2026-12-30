@@ -319,9 +319,9 @@ async function main() {
     await page.screenshot({ path: 'test/artifacts/negocios-1280.png' });
     await page.goto(`${baseUrl}/registro-negocio?mode=new`, { waitUntil: 'networkidle' });
     const registrationText = await page.locator('body').innerText();
-    assert.match(registrationText, /Usar este número para mi negocio/, 'V2 keeps the public phone-reuse option');
-    assert.match(registrationText, /Este número tiene WhatsApp/, 'V2 keeps the WhatsApp consent option');
-    assert.equal(await page.getByLabel('Teléfono').count(), 1, 'public registration starts without forcing Google sign-in');
+    assert.match(registrationText, /Registra tu negocio gratis/);
+    assert.match(registrationText, /Añadir contacto público/);
+    assert.equal(await page.getByLabel('Teléfono privado (opcional)').count(), 1, 'public registration starts without forcing Google sign-in');
     assert.doesNotMatch(registrationText, /Para continuar necesitas iniciar sesión/);
     assert.deepEqual(errors, [], 'no client runtime errors');
     assert.equal(externalWhatsAppRequests, 0, 'the test did not navigate to WhatsApp');

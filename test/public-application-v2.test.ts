@@ -104,6 +104,18 @@ describe('0.2R.2 public application intake service', () => {
     expect(documents.size).toBe(0);
   });
 
+  it('accepts a registration without an owner name or phone', async () => {
+    const { db, documents } = createIntakeDb();
+    const input = { ...validInput };
+    delete (input as { ownerPhone?: string }).ownerPhone;
+    delete (input as { ownerName?: string }).ownerName;
+    await submitPublicApplicationV2(input, {
+      idempotencyKey: 'optional-phone-request-01', clientIdentifier: '203.0.113.10',
+    }, { db, enabled: true, applicationId: 'optional-phone' });
+    expect(documents.get('applications/optional-phone')).not.toHaveProperty('ownerPhone');
+    expect(documents.get('applications/optional-phone')).not.toHaveProperty('ownerName');
+  });
+
   it('creates one normalized ownerless application and no user or business', async () => {
     const { db, documents } = createIntakeDb();
     const result = await submitPublicApplicationV2(

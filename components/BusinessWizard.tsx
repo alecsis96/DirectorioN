@@ -278,8 +278,8 @@ function BusinessWizardProInner({
   const [emailVerificationRequired, setEmailVerificationRequired] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
   const [existingBusiness, setExistingBusiness] = useState<{ id: string; name: string } | null>(null);
-  const [useOwnerPhoneForBusiness, setUseOwnerPhoneForBusiness] = useState(publicApplicationV2Enabled);
-  const [useBusinessPhoneForWhatsapp, setUseBusinessPhoneForWhatsapp] = useState(publicApplicationV2Enabled);
+  const [useOwnerPhoneForBusiness, setUseOwnerPhoneForBusiness] = useState(false);
+  const [useBusinessPhoneForWhatsapp, setUseBusinessPhoneForWhatsapp] = useState(false);
   const [publicConfirmation, setPublicConfirmation] = useState<PublicApplicationConfirmation | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
@@ -430,6 +430,7 @@ function BusinessWizardProInner({
   useEffect(() => {
     if (publicApplicationV2Enabled && useBusinessPhoneForWhatsapp) {
       setValue('whatsapp', watchedBusinessPhone, { shouldValidate: true });
+      if (!watchedBusinessPhone.trim()) setUseBusinessPhoneForWhatsapp(false);
     }
   }, [publicApplicationV2Enabled, setValue, useBusinessPhoneForWhatsapp, watchedBusinessPhone]);
 
@@ -514,9 +515,9 @@ function BusinessWizardProInner({
           if (merged.whatsapp.trim()) business.whatsapp = merged.whatsapp;
 
           const requestBody = {
-            ownerName: merged.ownerName,
+            ...(merged.ownerName.trim() ? { ownerName: merged.ownerName } : {}),
             ownerEmail: merged.ownerEmail,
-            ownerPhone: merged.ownerPhone,
+            ...(merged.ownerPhone.trim() ? { ownerPhone: merged.ownerPhone } : {}),
             business,
             contactWebsite: honeypotRef.current?.value || '',
           };
@@ -644,66 +645,69 @@ function BusinessWizardProInner({
   // ------------- Contenido por paso SIMPLIFICADO -------------
   const stepContent = (() => {
     switch (currentStep) {
-      case "basics":
-        return (
-          <div className="grid gap-4">
-            <Group title="Tus datos" description="Usaremos estos datos para avisarte sobre tu solicitud.">
-              <Field label="Nombre" htmlFor="owner-name" error={formState.errors.ownerName?.message}>
-                <input 
-                  id="owner-name"
-                  className="input" 
-                  placeholder="Ej: Juan Pérez" 
-                  {...register("ownerName", { required: "Ingresa tu nombre" })} 
-                />
-              </Field>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Correo" htmlFor="owner-email" error={formState.errors.ownerEmail?.message}>
-                  <input 
-                    id="owner-email"
-                    className="input" 
-                    type="email" 
-                    placeholder="correo@gmail.com" 
-                    {...register("ownerEmail", {
-                      required: "Ingresa tu correo",
-                      ...(publicApplicationV2Enabled ? {
-                        pattern: { value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: 'Ingresa un correo válido' },
-                      } : {}),
-                    })}
-                  />
-                </Field>
-                <Field label="Teléfono" htmlFor="owner-phone" error={formState.errors.ownerPhone?.message}>
-                  <input 
-                    id="owner-phone"
-                    className="input" 
-                    type="tel"
-                    inputMode="tel"
-                    placeholder="9611234567" 
-                    {...register("ownerPhone", {
-                      required: "Ingresa tu teléfono",
-                      ...(publicApplicationV2Enabled ? {
-                        pattern: { value: /^\+?[\d\s().-]{7,40}$/, message: 'Ingresa un teléfono válido' },
-                      } : {}),
-                    })}
-                  />
-                  {publicApplicationV2Enabled && (
-                    <label className="mt-2 flex items-center gap-2 text-xs font-medium text-gray-600">
-                      <input
-                        type="checkbox"
-                        checked={useOwnerPhoneForBusiness}
-                        onChange={(event) => {
-                          const checked = event.target.checked;
-                          setUseOwnerPhoneForBusiness(checked);
-                          setValue('phone', checked ? getValues('ownerPhone') : '', { shouldValidate: true });
-                        }}
-                        className="h-4 w-4 rounded border-gray-300 text-[#38761D]"
-                      />
-                      Usar este número para mi negocio
-                    </label>
-                  )}
-                </Field>
-              </div>
-            </Group>
+      case "basics": {
+        const ownerNameField = (
+          <Field label={publicApplicationV2Enabled ? "Tu nombre (opcional)" : "Nombre"} htmlFor="owner-name" error={formState.errors.ownerName?.message}>
+            <input
+              id="owner-name"
+              className="input"
+              placeholder="Ej: Juan Pérez"
+              {...register("ownerName", { required: publicApplicationV2Enabled ? false : "Ingresa tu nombre" })}
+            />
+          </Field>
+        );
+        const ownerEmailField = (
+          <Field label="Correo" htmlFor="owner-email" error={formState.errors.ownerEmail?.message}>
+            <input
+              id="owner-email"
+              className="input"
+              type="email"
+              placeholder="correo@gmail.com"
+              {...register("ownerEmail", {
+                required: "Ingresa tu correo",
+                ...(publicApplicationV2Enabled ? {
+                  pattern: { value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: 'Ingresa un correo válido' },
+                } : {}),
+              })}
+            />
+          </Field>
+        );
+        const ownerPhoneField = (
+          <Field label={publicApplicationV2Enabled ? "Teléfono privado (opcional)" : "Teléfono"} htmlFor="owner-phone" error={formState.errors.ownerPhone?.message}>
+            <input
+              id="owner-phone"
+              className="input"
+              type="tel"
+              inputMode="tel"
+              placeholder="9611234567"
+              {...register("ownerPhone", {
+                required: publicApplicationV2Enabled ? false : "Ingresa tu teléfono",
+                ...(publicApplicationV2Enabled ? {
+                  pattern: { value: /^\+?[\d\s().-]{7,40}$/, message: 'Ingresa un teléfono válido' },
+                } : {}),
+              })}
+            />
+          </Field>
+        );
 
+        const ownerFields = (
+          <Group title="Tus datos" description={publicApplicationV2Enabled
+            ? "Te avisaremos por correo. Tus datos personales quedan privados."
+            : "Usaremos estos datos para avisarte sobre tu solicitud."}>
+            {publicApplicationV2Enabled ? <>
+              {ownerEmailField}
+              <details className="rounded-xl border border-gray-200">
+                <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-gray-800">Añadir tus datos (opcional)</summary>
+                <div className="grid gap-3 px-4 pb-4 sm:grid-cols-2">{ownerNameField}{ownerPhoneField}</div>
+              </details>
+            </> : <>
+              {ownerNameField}
+              <div className="grid gap-3 sm:grid-cols-2">{ownerEmailField}{ownerPhoneField}</div>
+            </>}
+          </Group>
+        );
+
+        const businessFields = (
             <Group title="Tu negocio">
               <Field label="Nombre del negocio" htmlFor="business-name" error={formState.errors.businessName?.message}>
                 <input 
@@ -716,69 +720,137 @@ function BusinessWizardProInner({
               
               <input type="hidden" {...register("categoryName")} />
               <input type="hidden" {...register("category")} />
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label={publicApplicationV2Enabled ? 'Categoría' : 'Grupo'} htmlFor="business-category-group" error={formState.errors.categoryGroupId?.message}>
-                  <Controller
-                    name="categoryGroupId"
-                    control={control}
-                    rules={publicApplicationV2Enabled ? { required: 'Selecciona una categoría' } : undefined}
+              {publicApplicationV2Enabled ? (
+                <Field label="¿Qué ofrece tu negocio?" htmlFor="business-category-type" error={formState.errors.categoryId?.message}>
+                  <Controller name="categoryId" control={control} rules={{ required: 'Selecciona un tipo de negocio' }}
                     render={({ field }) => (
-                      <select
-                        {...field}
-                        id="business-category-group"
-                        className="input appearance-none bg-white"
+                      <select {...field} id="business-category-type" className="input bg-white"
                         onChange={(event) => {
-                          field.onChange(event.target.value as CategoryGroupId);
-                          setValue('categoryId', '');
-                          setValue('categoryName', '');
-                          setValue('category', '');
-                        }}
-                      >
-                        <option value="">Selecciona una categoría</option>
+                          const category = CATEGORIES.find((item) => item.id === event.target.value);
+                          field.onChange(category?.id || '');
+                          setValue('categoryGroupId', category?.groupId || '');
+                          setValue('categoryName', category?.name || '');
+                          setValue('category', category?.name || '');
+                        }}>
+                        <option value="">Selecciona un tipo de negocio</option>
                         {CATEGORY_GROUPS.map((group) => (
-                          <option key={group.id} value={group.id}>{group.icon} {group.name}</option>
+                          <optgroup key={group.id} label={group.name}>
+                            {getCategoriesByGroup(group.id).map((category) => (
+                              <option key={category.id} value={category.id}>{category.name}</option>
+                            ))}
+                          </optgroup>
                         ))}
                       </select>
                     )}
                   />
                 </Field>
-
-                <Field label={publicApplicationV2Enabled ? 'Tipo de negocio' : 'Categoría específica'} htmlFor="business-category-type" error={formState.errors.categoryId?.message}>
-                  <Controller
-                    name="categoryId"
-                    control={control}
-                    rules={publicApplicationV2Enabled ? { required: 'Selecciona un tipo de negocio' } : undefined}
-                    render={({ field }) => {
-                      const availableCategories = watchedGroupId
-                        ? getCategoriesByGroup(watchedGroupId as CategoryGroupId)
-                        : [];
-                      return (
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label={'Grupo'} htmlFor="business-category-group" error={formState.errors.categoryGroupId?.message}>
+                    <Controller
+                      name="categoryGroupId"
+                      control={control}
+                      render={({ field }) => (
                         <select
                           {...field}
-                          id="business-category-type"
+                          id="business-category-group"
                           className="input appearance-none bg-white"
-                          disabled={!watchedGroupId}
                           onChange={(event) => {
-                            const categoryId = event.target.value;
-                            field.onChange(categoryId);
-                            const category = CATEGORIES.find((item) => item.id === categoryId);
-                            setValue('categoryName', category?.name || '');
-                            setValue('category', category?.name || '');
+                            field.onChange(event.target.value as CategoryGroupId);
+                            setValue('categoryId', '');
+                            setValue('categoryName', '');
+                            setValue('category', '');
                           }}
                         >
-                          <option value="">{watchedGroupId ? 'Selecciona un tipo' : 'Elige una categoría primero'}</option>
-                          {availableCategories.map((category) => (
-                            <option key={category.id} value={category.id}>{category.icon} {category.name}</option>
+                          <option value="">Selecciona una categoría</option>
+                          {CATEGORY_GROUPS.map((group) => (
+                            <option key={group.id} value={group.id}>{group.icon} {group.name}</option>
                           ))}
                         </select>
-                      );
-                    }}
+                      )}
+                    />
+                  </Field>
+
+                  <Field label={'Categoría específica'} htmlFor="business-category-type" error={formState.errors.categoryId?.message}>
+                    <Controller
+                      name="categoryId"
+                      control={control}
+                      render={({ field }) => {
+                        const availableCategories = watchedGroupId
+                          ? getCategoriesByGroup(watchedGroupId as CategoryGroupId)
+                          : [];
+                        return (
+                          <select
+                            {...field}
+                            id="business-category-type"
+                            className="input appearance-none bg-white"
+                            disabled={!watchedGroupId}
+                            onChange={(event) => {
+                              const categoryId = event.target.value;
+                              field.onChange(categoryId);
+                              const category = CATEGORIES.find((item) => item.id === categoryId);
+                              setValue('categoryName', category?.name || '');
+                              setValue('category', category?.name || '');
+                            }}
+                          >
+                            <option value="">{watchedGroupId ? 'Selecciona un tipo' : 'Elige una categoría primero'}</option>
+                            {availableCategories.map((category) => (
+                              <option key={category.id} value={category.id}>{category.icon} {category.name}</option>
+                            ))}
+                          </select>
+                        );
+                      }}
+                    />
+                  </Field>
+                </div>
+              )}
+
+              {!publicApplicationV2Enabled && (
+                <Field label={"Contacto del negocio"} htmlFor="business-contact" error={formState.errors.phone?.message}>
+                  <input
+                    id="business-contact"
+                    className="input"
+                    type="tel"
+                    inputMode="tel"
+                    placeholder="9611234567"
+                    {...register('phone')}
                   />
                 </Field>
-              </div>
+              )}
 
-              {!publicApplicationV2Enabled || !useOwnerPhoneForBusiness ? (
-                <Field label="Contacto del negocio" htmlFor="business-contact" error={formState.errors.phone?.message}>
+              {!publicApplicationV2Enabled && (
+                <Field label="WhatsApp del negocio" htmlFor="business-whatsapp">
+                  <input id="business-whatsapp" className="input" {...register('whatsapp')} />
+                </Field>
+              )}
+            </Group>
+        );
+
+        const publicContactFields = (
+          <details className="rounded-xl border border-gray-200">
+            <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-gray-800">Añadir contacto público (opcional)</summary>
+            <div className="space-y-3 px-4 pb-4">
+                  {watchedOwnerPhone.trim() && (
+                    <label className="mt-2 flex items-center gap-2 text-xs font-medium text-gray-600">
+                      <input
+                        type="checkbox"
+                        checked={useOwnerPhoneForBusiness}
+                        onChange={(event) => {
+                          const checked = event.target.checked;
+                          setUseOwnerPhoneForBusiness(checked);
+                          if (!checked) {
+                            setUseBusinessPhoneForWhatsapp(false);
+                            setValue('whatsapp', '');
+                          }
+                          setValue('phone', checked ? getValues('ownerPhone') : '', { shouldValidate: true });
+                        }}
+                        className="h-4 w-4 rounded border-gray-300 text-[#38761D]"
+                      />
+                      Usar este número como teléfono público del negocio
+                    </label>
+                  )}
+              {!useOwnerPhoneForBusiness ? (
+                <Field label={"Teléfono público (opcional)"} htmlFor="business-contact" error={formState.errors.phone?.message}>
                   <input
                     id="business-contact"
                     className="input"
@@ -786,16 +858,13 @@ function BusinessWizardProInner({
                     inputMode="tel"
                     placeholder="9611234567"
                     {...register('phone', {
-                      ...(publicApplicationV2Enabled ? {
-                        required: 'Ingresa el contacto del negocio',
-                        pattern: { value: /^\+?[\d\s().-]{7,40}$/, message: 'Ingresa un teléfono válido' },
-                      } : {}),
+                      pattern: { value: /^\+?[\d\s().-]{7,40}$/, message: 'Ingresa un teléfono válido' },
                     })}
                   />
                 </Field>
               ) : null}
 
-              {publicApplicationV2Enabled ? (
+              {watchedBusinessPhone.trim() && (
                 <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
                   <input
                     type="checkbox"
@@ -807,17 +876,19 @@ function BusinessWizardProInner({
                     }}
                     className="h-4 w-4 rounded border-gray-300 text-[#38761D]"
                   />
-                  Este número tiene WhatsApp
+                  Mostrar este número también como WhatsApp
                 </label>
-              ) : (
-                <Field label="WhatsApp del negocio" htmlFor="business-whatsapp">
-                  <input id="business-whatsapp" className="input" {...register('whatsapp')} />
-                </Field>
               )}
-            </Group>
+            </div>
+          </details>
+        );
 
+        return (
+          <div className="grid gap-4">
+            {publicApplicationV2Enabled ? <>{businessFields}{ownerFields}{publicContactFields}</> : <>{ownerFields}{businessFields}</>}
           </div>
         );
+      }
 
       case "confirm":
         const v = getValues();
@@ -837,7 +908,7 @@ function BusinessWizardProInner({
                 <p className="text-gray-600">
                   {CATEGORY_GROUPS.find((group) => group.id === v.categoryGroupId)?.name || 'Sin categoría'} · {v.categoryName || v.category || 'Sin tipo'}
                 </p>
-                <p className="mt-2 text-gray-600">Contacto: {v.phone || ''}</p>
+                <p className="mt-2 text-gray-600">{publicApplicationV2Enabled ? 'Teléfono público' : 'Contacto'}: {v.phone || 'No indicado'}</p>
                 <p className="text-gray-600">WhatsApp: {v.whatsapp || 'No indicado'}</p>
               </section>
             </div>
@@ -890,8 +961,8 @@ function BusinessWizardProInner({
     <div className="mx-auto max-w-3xl space-y-4 sm:space-y-5">
       <header className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-[#38761D]">Registra tu negocio</h1>
-          <p className="mt-1 text-sm text-gray-600">Registro rápido en 2 pasos. Completa tu negocio después de la aprobación.</p>
+          <h1 className="text-3xl font-bold text-[#38761D]">{publicApplicationV2Enabled ? 'Registra tu negocio gratis' : 'Registra tu negocio'}</h1>
+          <p className="mt-1 text-sm text-gray-600">Envía tus datos en dos pasos. Cuando aprobemos la solicitud, podrás completar tu ficha.</p>
         </div>
       </header>
 

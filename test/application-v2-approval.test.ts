@@ -225,6 +225,15 @@ describe('0.2R.3 atomic v2 approval', () => {
     expect(businesses[0].data.ownerId).not.toBe(state.applicationId);
   });
 
+  it('does not promote private application contact details to public business fields', async () => {
+    const state = createApprovalDb({ business: { businessName: 'Comercio privado' } });
+    await approveApplicationV2Transaction(state.applicationId, 'admin-uid', { ...enabledOptions, db: state.db });
+    expect(state.collection('businesses')[0].data).toMatchObject({
+      phone: '', WhatsApp: '', emailContact: '',
+      contactPhone: '9191234567', contactEmail: 'contacto@example.com',
+    });
+  });
+
   it('is idempotent for repeated and concurrent approvals', async () => {
     const state = createApprovalDb();
     const options = { ...enabledOptions, db: state.db };

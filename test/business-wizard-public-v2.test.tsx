@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -14,20 +14,24 @@ vi.mock('../app/actions/businessActions', () => ({ createBusinessImmediately: mo
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => ({ get: () => null }) }));
 
 import BusinessWizard from '../components/BusinessWizard';
-import { getCategoriesByGroup } from '../lib/categoriesCatalog';
 
 const input = (name: string) => document.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
 
 async function fillIdentityAndBusiness(user: ReturnType<typeof userEvent.setup>) {
+  const additional = screen.queryByText('Añadir tus datos (opcional)');
+  if (additional) await user.click(additional);
   await user.type(input('ownerName'), 'Oscar González');
   await user.type(input('ownerEmail'), 'oscar@example.com');
   await user.type(input('ownerPhone'), '9611234567');
   await user.type(input('businessName'), 'Pollería Magón');
 }
 
-async function chooseCategory(user: ReturnType<typeof userEvent.setup>, group = 'food', type = 'polleria_rosticeria') {
-  await user.selectOptions(screen.getByLabelText('Categoría'), group);
-  await user.selectOptions(screen.getByLabelText('Tipo de negocio'), type);
+async function chooseCategory(user: ReturnType<typeof userEvent.setup>, type = 'polleria_rosticeria') {
+  await user.selectOptions(screen.getByLabelText('¿Qué ofrece tu negocio?'), type);
+}
+
+async function openContact(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByText('Añadir contacto público (opcional)'));
 }
 
 function submittedPayload() {
@@ -43,53 +47,42 @@ describe('0.2R.5A simplified public business wizard', () => {
     })));
   });
 
-  it('reuses the personal phone as business contact by default', async () => {
+  it('keeps the personal phone private by default', async () => {
     const user = userEvent.setup(); render(<BusinessWizard publicApplicationV2Enabled />);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Registra tu negocio' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Registra tu negocio gratis' })).toBeInTheDocument();
+    await user.click(screen.getByText('Añadir tus datos (opcional)'));
     await user.type(input('ownerPhone'), '9611234567');
-    expect(screen.getByRole('checkbox', { name: 'Usar este número para mi negocio' })).toBeChecked();
-    expect(screen.queryByLabelText('Contacto del negocio')).not.toBeInTheDocument();
+    await openContact(user);
+    expect(screen.getByRole('checkbox', { name: 'Usar este número como teléfono público del negocio' })).not.toBeChecked();
+    expect(screen.getByLabelText('Teléfono público (opcional)')).toHaveValue('');
+    expect(screen.queryByRole('checkbox', { name: /también como WhatsApp/ })).not.toBeInTheDocument();
   });
 
-  it('allows a different business contact without a separate WhatsApp input', async () => {
+  it('allows a different business contact with a separate WhatsApp choice', async () => {
     const user = userEvent.setup(); render(<BusinessWizard publicApplicationV2Enabled />);
-    await screen.findByRole('heading', { name: 'Registra tu negocio' });
-    await user.click(screen.getByRole('checkbox', { name: 'Usar este número para mi negocio' }));
-    await user.type(screen.getByLabelText('Contacto del negocio'), '9197654321');
-    expect(screen.getByLabelText('Contacto del negocio')).toHaveValue('9197654321');
-    expect(screen.queryByLabelText(/WhatsApp del negocio/i)).not.toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Registra tu negocio gratis' });
+    await openContact(user);
+    await user.type(screen.getByLabelText('Teléfono público (opcional)'), '9197654321');
+    expect(screen.getByLabelText('Teléfono público (opcional)')).toHaveValue('9197654321');
+    expect(screen.getByRole('checkbox', { name: /también como WhatsApp/ })).not.toBeChecked();
   });
 
-  it('maps the selected business contact to WhatsApp without duplicate typing', async () => {
+  it('shares the personal number and enables WhatsApp only after explicit selection', async () => {
     const user = userEvent.setup(); render(<BusinessWizard publicApplicationV2Enabled />);
     await fillIdentityAndBusiness(user); await chooseCategory(user);
-    expect(screen.getByRole('checkbox', { name: 'Este número tiene WhatsApp' })).toBeChecked();
+    await openContact(user);
+    await user.click(screen.getByRole('checkbox', { name: 'Usar este número como teléfono público del negocio' }));
+    await user.click(screen.getByRole('checkbox', { name: /también como WhatsApp/ }));
     await user.click(screen.getByRole('button', { name: 'Siguiente' }));
     expect(await screen.findByTestId('application-summary')).toHaveTextContent('WhatsApp: 9611234567');
   });
 
-  it('requires category before advancing', async () => {
+  it('requires one category selection before advancing', async () => {
     const user = userEvent.setup(); render(<BusinessWizard publicApplicationV2Enabled />);
     await fillIdentityAndBusiness(user); await user.click(screen.getByRole('button', { name: 'Siguiente' }));
-    expect(await screen.findByText('Selecciona una categoría', { selector: 'span' })).toBeInTheDocument();
+    expect(await screen.findByText('Selecciona un tipo de negocio', { selector: 'span' })).toBeInTheDocument();
+    expect(screen.getAllByRole('combobox')).toHaveLength(1);
     expect(screen.queryByRole('heading', { name: 'Revisar información' })).not.toBeInTheDocument();
-  });
-
-  it('requires business type before advancing', async () => {
-    const user = userEvent.setup(); render(<BusinessWizard publicApplicationV2Enabled />);
-    await fillIdentityAndBusiness(user); await user.selectOptions(screen.getByLabelText('Categoría'), 'food');
-    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
-    expect(await screen.findByText('Selecciona un tipo de negocio')).toBeInTheDocument();
-  });
-
-  it('updates and clears business type when category changes', async () => {
-    const user = userEvent.setup(); render(<BusinessWizard publicApplicationV2Enabled />);
-    const category = await screen.findByLabelText('Categoría'); const type = screen.getByLabelText('Tipo de negocio');
-    await user.selectOptions(category, 'food'); await user.selectOptions(type, 'polleria_rosticeria'); await user.selectOptions(category, 'services');
-    expect(type).toHaveValue('');
-    const values = within(type).getAllByRole('option').map(option => (option as HTMLOptionElement).value).filter(Boolean);
-    expect(values).toEqual(getCategoriesByGroup('services').map(item => item.id));
-    expect(values).not.toContain('polleria_rosticeria');
   });
 
   it('shows the concise owner and business summary on step two', async () => {
@@ -98,7 +91,7 @@ describe('0.2R.5A simplified public business wizard', () => {
     const summary = await screen.findByTestId('application-summary');
     expect(summary).toHaveTextContent('Oscar González'); expect(summary).toHaveTextContent('oscar@example.com');
     expect(summary).toHaveTextContent('Pollería Magón'); expect(summary).toHaveTextContent('Comida y Bebida · Pollería / Rosticería');
-    expect(summary).toHaveTextContent('Contacto: 9611234567'); expect(screen.getByRole('button', { name: 'Volver' })).toBeEnabled();
+    expect(summary).toHaveTextContent('Teléfono público: No indicado'); expect(screen.getByRole('button', { name: 'Volver' })).toBeEnabled();
     expect(screen.queryByText('¿Qué sigue?')).not.toBeInTheDocument();
   });
 
@@ -108,10 +101,23 @@ describe('0.2R.5A simplified public business wizard', () => {
     await user.click(screen.getByRole('button', { name: 'Enviar solicitud' })); await screen.findByTestId('public-application-confirmation');
     expect(submittedPayload()).toEqual({
       ownerName: 'Oscar González', ownerEmail: 'oscar@example.com', ownerPhone: '9611234567',
-      business: { businessName: 'Pollería Magón', category: 'Pollería / Rosticería', categoryId: 'polleria_rosticeria', categoryGroupId: 'food', phone: '9611234567', whatsapp: '9611234567' },
+      business: { businessName: 'Pollería Magón', category: 'Pollería / Rosticería', categoryId: 'polleria_rosticeria', categoryGroupId: 'food' },
       contactWebsite: '',
     });
     expect(mocks.onAuthStateChanged).not.toHaveBeenCalled(); expect(mocks.signInWithGoogle).not.toHaveBeenCalled(); expect(mocks.createBusiness).not.toHaveBeenCalled();
+  });
+
+  it('submits without a telephone', async () => {
+    const user = userEvent.setup(); render(<BusinessWizard publicApplicationV2Enabled />);
+    await user.type(input('ownerEmail'), 'oscar@example.com');
+    await user.type(input('businessName'), 'Pollería Magón');
+    await chooseCategory(user);
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+    await user.click(screen.getByRole('button', { name: 'Enviar solicitud' }));
+    await screen.findByTestId('public-application-confirmation');
+    expect(submittedPayload()).not.toHaveProperty('ownerName');
+    expect(submittedPayload()).not.toHaveProperty('ownerPhone');
+    expect(submittedPayload().business).not.toHaveProperty('phone');
   });
 
   it('keeps submission blocked when Turnstile enforce has no token', async () => {

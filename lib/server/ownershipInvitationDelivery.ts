@@ -223,7 +223,7 @@ export async function deliverOwnershipInvitation(
     return {
       acquired: true as const,
       recipient: String(outbox.emailNormalized),
-      recipientName: String(application.ownerName),
+      recipientName: typeof application.ownerName === 'string' && application.ownerName.trim() ? application.ownerName : 'equipo del negocio',
       businessName: String(business.name),
     };
   });

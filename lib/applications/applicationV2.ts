@@ -86,8 +86,8 @@ export const ApplicationV2BusinessSchema = z
 export const AnonymousApplicationV2InputSchema = z
   .object({
     ownerEmail: z.string().trim().toLowerCase().email().max(200),
-    ownerName: z.string().trim().min(1).max(140),
-    ownerPhone: phoneSchema,
+    ownerName: optionalText(140),
+    ownerPhone: optionalPhoneSchema,
     business: ApplicationV2BusinessSchema,
   })
   .strict();
@@ -118,8 +118,8 @@ export const ApplicationV2Schema = z
     /** Referencia pública de seguimiento. Nunca se usa como credencial ni concede acceso. */
     publicReference: z.string().trim().min(8).max(40).optional(),
     ownerEmail: z.string().trim().toLowerCase().email().max(200),
-    ownerName: z.string().trim().min(1).max(140),
-    ownerPhone: phoneSchema,
+    ownerName: optionalText(140),
+    ownerPhone: optionalPhoneSchema,
     business: ApplicationV2BusinessSchema,
     createdAt: persistedTimestampSchema,
     updatedAt: persistedTimestampSchema,
@@ -154,7 +154,7 @@ export function buildApplicationV2Record(
   now: Date = new Date(),
   metadata: { publicReference?: string } = {},
 ): ApplicationV2 {
-  const parsed = AnonymousApplicationV2InputSchema.parse(input);
+  const { ownerName, ownerPhone, ...parsed } = AnonymousApplicationV2InputSchema.parse(input);
 
   return ApplicationV2Schema.parse({
     schemaVersion: APPLICATION_V2_SCHEMA_VERSION,
@@ -162,6 +162,8 @@ export function buildApplicationV2Record(
     businessId: null,
     ...metadata,
     ...parsed,
+    ...(ownerName ? { ownerName } : {}),
+    ...(ownerPhone ? { ownerPhone } : {}),
     createdAt: now,
     updatedAt: now,
   });
