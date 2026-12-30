@@ -32,6 +32,8 @@ async function fetchApplications(): Promise<AdminApplicationRecord[]> {
       ownerEmail: data.ownerEmail || data.email || null,
       ownerPhone: data.ownerPhone || data.phone || data.whatsapp || null,
       whatsapp: business.whatsapp || data.whatsapp || null,
+      whatsappUpdatePhone: typeof data.whatsappUpdatePhone === 'string' ? data.whatsappUpdatePhone : null,
+      invitationDelivered: data.ownershipInvitationStatus === 'delivered',
       description: business.description || data.description || null,
       businessId: typeof data.businessId === 'string' ? data.businessId : null,
       rejectionReason: data.rejectionReason || data.rejectionNotes || data.adminNotes || null,

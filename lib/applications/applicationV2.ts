@@ -34,6 +34,11 @@ const optionalPhoneSchema = z
   .union([z.literal('').transform(() => undefined), phoneSchema])
   .optional();
 
+const whatsappUpdatePhoneSchema = optionalPhoneSchema.refine(
+  (phone) => !phone || /^\+?\d{10,15}$/.test(phone),
+  'Número de WhatsApp inválido',
+);
+
 const businessHoursDaySchema = z
   .object({
     abierto: z.boolean(),
@@ -88,6 +93,7 @@ export const AnonymousApplicationV2InputSchema = z
     ownerEmail: z.string().trim().toLowerCase().email().max(200),
     ownerName: optionalText(140),
     ownerPhone: optionalPhoneSchema,
+    whatsappUpdatePhone: whatsappUpdatePhoneSchema,
     business: ApplicationV2BusinessSchema,
   })
   .strict();
@@ -120,6 +126,7 @@ export const ApplicationV2Schema = z
     ownerEmail: z.string().trim().toLowerCase().email().max(200),
     ownerName: optionalText(140),
     ownerPhone: optionalPhoneSchema,
+    whatsappUpdatePhone: whatsappUpdatePhoneSchema,
     business: ApplicationV2BusinessSchema,
     createdAt: persistedTimestampSchema,
     updatedAt: persistedTimestampSchema,
@@ -154,7 +161,7 @@ export function buildApplicationV2Record(
   now: Date = new Date(),
   metadata: { publicReference?: string } = {},
 ): ApplicationV2 {
-  const { ownerName, ownerPhone, ...parsed } = AnonymousApplicationV2InputSchema.parse(input);
+  const { ownerName, ownerPhone, whatsappUpdatePhone, ...parsed } = AnonymousApplicationV2InputSchema.parse(input);
 
   return ApplicationV2Schema.parse({
     schemaVersion: APPLICATION_V2_SCHEMA_VERSION,
@@ -164,6 +171,7 @@ export function buildApplicationV2Record(
     ...parsed,
     ...(ownerName ? { ownerName } : {}),
     ...(ownerPhone ? { ownerPhone } : {}),
+    ...(whatsappUpdatePhone ? { whatsappUpdatePhone } : {}),
     createdAt: now,
     updatedAt: now,
   });

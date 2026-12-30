@@ -120,6 +120,24 @@ describe('0.2R.5A simplified public business wizard', () => {
     expect(submittedPayload().business).not.toHaveProperty('phone');
   });
 
+  it('sends opt-in WhatsApp updates to a separate private number', async () => {
+    const user = userEvent.setup(); render(<BusinessWizard publicApplicationV2Enabled />);
+    await fillIdentityAndBusiness(user); await chooseCategory(user);
+    const checkbox = screen.getByRole('checkbox', { name: /recibir avisos de esta solicitud por WhatsApp/i });
+    expect(checkbox).not.toBeChecked();
+    await user.click(checkbox);
+    const phone = screen.getByLabelText('Número para avisos por WhatsApp');
+    await user.type(phone, '9195550100');
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+    const summary = await screen.findByTestId('application-summary');
+    expect(summary).toHaveTextContent('Avisos por WhatsApp (privado): 9195550100');
+    expect(summary).toHaveTextContent('Teléfono público: No indicado');
+    await user.click(screen.getByRole('button', { name: 'Enviar solicitud' }));
+    await screen.findByTestId('public-application-confirmation');
+    expect(submittedPayload()).toHaveProperty('whatsappUpdatePhone', '9195550100');
+    expect(submittedPayload().business).not.toHaveProperty('whatsapp');
+  });
+
   it('keeps submission blocked when Turnstile enforce has no token', async () => {
     const user = userEvent.setup(); render(<BusinessWizard publicApplicationV2Enabled turnstileMode="enforce" turnstileSiteKey="" />);
     await fillIdentityAndBusiness(user); await chooseCategory(user); await user.click(screen.getByRole('button', { name: 'Siguiente' }));

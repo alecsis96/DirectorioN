@@ -32,6 +32,7 @@ interface WizardData {
   ownerName: string;
   ownerEmail: string;
   ownerPhone: string;
+  whatsappUpdatePhone: string;
 
   // Negocio básico
   businessName: string;
@@ -104,6 +105,7 @@ const defaultValues: WizardData = {
   ownerName: "",
   ownerEmail: "",
   ownerPhone: "",
+  whatsappUpdatePhone: "",
 
   // Negocio
   businessName: "",
@@ -257,7 +259,7 @@ function BusinessWizardProInner({
   const wizardMode = searchParams?.get('mode'); // 'new' = forzar nuevo negocio
   const isNewBusinessMode = wizardMode === 'new';
   
-  const { register, handleSubmit, reset, getValues, setValue, watch, control, formState } = useForm<WizardData>({
+  const { register, handleSubmit, reset, resetField, getValues, setValue, watch, control, formState } = useForm<WizardData>({
     mode: "onBlur",
     defaultValues,
   });
@@ -278,6 +280,7 @@ function BusinessWizardProInner({
   const [emailVerificationRequired, setEmailVerificationRequired] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
   const [existingBusiness, setExistingBusiness] = useState<{ id: string; name: string } | null>(null);
+  const [wantsWhatsappUpdates, setWantsWhatsappUpdates] = useState(false);
   const [useOwnerPhoneForBusiness, setUseOwnerPhoneForBusiness] = useState(false);
   const [useBusinessPhoneForWhatsapp, setUseBusinessPhoneForWhatsapp] = useState(false);
   const [publicConfirmation, setPublicConfirmation] = useState<PublicApplicationConfirmation | null>(null);
@@ -518,6 +521,7 @@ function BusinessWizardProInner({
             ...(merged.ownerName.trim() ? { ownerName: merged.ownerName } : {}),
             ownerEmail: merged.ownerEmail,
             ...(merged.ownerPhone.trim() ? { ownerPhone: merged.ownerPhone } : {}),
+            ...(wantsWhatsappUpdates ? { whatsappUpdatePhone: merged.whatsappUpdatePhone } : {}),
             business,
             contactWebsite: honeypotRef.current?.value || '',
           };
@@ -696,6 +700,24 @@ function BusinessWizardProInner({
             : "Usaremos estos datos para avisarte sobre tu solicitud."}>
             {publicApplicationV2Enabled ? <>
               {ownerEmailField}
+              <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-gray-700">
+                <input type="checkbox" checked={wantsWhatsappUpdates}
+                  onChange={({ target }) => {
+                    setWantsWhatsappUpdates(target.checked);
+                    if (!target.checked) resetField('whatsappUpdatePhone');
+                  }} />
+                Quiero recibir avisos de esta solicitud por WhatsApp
+              </label>
+              {wantsWhatsappUpdates && (
+                <Field label="Número para avisos por WhatsApp" htmlFor="whatsapp-update-phone" error={formState.errors.whatsappUpdatePhone?.message}>
+                  <input id="whatsapp-update-phone" className="input" type="tel" inputMode="tel" autoComplete="tel"
+                    {...register('whatsappUpdatePhone', {
+                      required: 'Ingresa el número para WhatsApp',
+                      validate: (value) => /^\+?\d{10,15}$/.test(value.trim().replace(/[\s().-]/g, '')) || 'Ingresa un número válido',
+                    })} />
+                  <p className="mt-1 text-xs text-gray-600">Este número queda privado. El enlace de acceso llegará por correo.</p>
+                </Field>
+              )}
               <details className="rounded-xl border border-gray-200">
                 <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-gray-800">Añadir tus datos (opcional)</summary>
                 <div className="grid gap-3 px-4 pb-4 sm:grid-cols-2">{ownerNameField}{ownerPhoneField}</div>
@@ -901,6 +923,9 @@ function BusinessWizardProInner({
                 <p className="font-semibold text-gray-900">{v.ownerName || ''}</p>
                 <p className="break-all text-gray-600">{v.ownerEmail || ''}</p>
                 <p className="text-gray-600">{v.ownerPhone || ''}</p>
+                {publicApplicationV2Enabled && wantsWhatsappUpdates && (
+                  <p className="text-gray-600">Avisos por WhatsApp (privado): {v.whatsappUpdatePhone}</p>
+                )}
               </section>
               <section className="rounded-xl bg-gray-50 p-4 text-sm">
                 <h3 className="mb-2 font-bold text-[#38761D]">Tu negocio</h3>

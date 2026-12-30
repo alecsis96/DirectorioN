@@ -36,6 +36,7 @@ export const PublicApplicationSubmissionSchema = AnonymousApplicationV2InputSche
   ownerEmail: true,
   ownerName: true,
   ownerPhone: true,
+  whatsappUpdatePhone: true,
 })
   .extend({
     business: PublicApplicationBusinessSubmissionSchema,
